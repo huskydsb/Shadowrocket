@@ -7000,7 +7000,7 @@
             let s = be.create({
               baseUrl: n[o].baseUrl + `&tlang=${e}`,
               name: { runs: [{ text: `@Enhance (${e})` }] },
-              vssId: `.${e}`,
+              vssId: (n[o].vssId || "." + e).replace(/[^.]+$/, e),
               languageCode: e,
             });
             (n[o].kind && (s.kind = n[o].kind),
@@ -7015,7 +7015,11 @@
                     " src=" +
                     (n[o] && n[o].languageCode) +
                     "/" +
-                    (n[o] && n[o].kind),
+                    (n[o] && n[o].kind) +
+                    " vssId=" +
+                    (n[o] && n[o].vssId) +
+                    "->" +
+                    s.vssId,
                   s.baseUrl,
                 ));
           }
