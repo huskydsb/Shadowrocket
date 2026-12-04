@@ -2277,9 +2277,7 @@
         return (
           typeof $loon < "u"
             ? (r = "Loon")
-            : typeof $httpClient < "u"
-              ? (r = "Surge")
-              : typeof $task < "u" && (r = "QuanX"),
+            : typeof $task < "u" && (r = "QuanX"),
           _.instances[r] || (_.instances[r] = _.classNames[r](e, r, t)),
           _.instances[r]
         );
@@ -2337,11 +2335,8 @@
     }));
   var pe = class extends $ {
       getFn(e, t, r) {
-        let i = pe.clientAdapter[t] || t,
-          s = super.getFn(e, i, r);
-        return t === "bodyBytes" && s instanceof ArrayBuffer
-          ? new Uint8Array(s)
-          : s;
+        let i = pe.clientAdapter[t] || t;
+        return super.getFn(e, i, r);
       }
       setFn(e, t, r, i) {
         let s = pe.clientAdapter[t] || t;
@@ -2400,7 +2395,7 @@
       }
     },
     H = pe;
-  Y(H, "clientAdapter", {});
+  Y(H, "clientAdapter", { bodyBytes: "body" });
   var q = class extends $ {
       static transferBodyBytes(e, t) {
         return e instanceof ArrayBuffer
@@ -2442,7 +2437,9 @@
         $prefs.setValueForKey(e, t);
       }
       msg(e = this.name, t = "", r = "", i) {
-        $notify(e, t, r, { "open-url": i ?? "" });
+        typeof $notify < "u"
+          ? $notify(e, t, r, { "open-url": i ?? "" })
+          : $notification.post(e, t, r, i ?? "");
       }
       async fetch(e) {
         return await new Promise((t) => {
@@ -2467,6 +2464,14 @@
               t(s);
             }));
         });
+      }
+      decodeParams(e) {
+        return (
+          typeof $argument == "string" &&
+            !$argument.includes("{{{") &&
+            Object.assign(e, JSON.parse($argument)),
+          e
+        );
       }
       done(e) {
         let t = e.response ?? e,

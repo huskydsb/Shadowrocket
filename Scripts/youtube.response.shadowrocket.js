@@ -7295,14 +7295,7 @@
   var Ve = class extends K {
       getFn(e, t, n) {
         let i = Ve.clientAdapter[t] || t;
-        let r = super.getFn(e, i, n);
-        return t === "bodyBytes" && r != null
-          ? r instanceof ArrayBuffer
-            ? new Uint8Array(r)
-            : ArrayBuffer.isView(r) && !(r instanceof Uint8Array)
-              ? new Uint8Array(r.buffer, r.byteOffset, r.byteLength)
-              : r
-          : r;
+        return super.getFn(e, i, n);
       }
       setFn(e, t, n, i) {
         let r = Ve.clientAdapter[t] || t;
@@ -7352,11 +7345,12 @@
           $done(e.response ? { response: t } : t));
       }
       decodeParams(e) {
-        return typeof $argument == "string" && !$argument.includes("{{{")
-          ? Object.assign(e, JSON.parse($argument))
-          : $argument && typeof $argument == "object"
-            ? Object.assign(e, $argument)
-            : e;
+        return (
+          typeof $argument == "string" &&
+            !$argument.includes("{{{") &&
+            Object.assign(e, JSON.parse($argument)),
+          e
+        );
       }
     },
     we = Ve;
@@ -7402,7 +7396,9 @@
         $prefs.setValueForKey(e, t);
       }
       msg(e = this.name, t = "", n = "", i) {
-        $notify(e, t, n, { "open-url": i ?? "" });
+        typeof $notify < "u"
+          ? $notify(e, t, n, { "open-url": i ?? "" })
+          : $notification.post(e, t, n, i ?? "");
       }
       async fetch(e) {
         return await new Promise((t) => {
@@ -7427,6 +7423,14 @@
               t(r);
             }));
         });
+      }
+      decodeParams(e) {
+        return (
+          typeof $argument == "string" &&
+            !$argument.includes("{{{") &&
+            Object.assign(e, JSON.parse($argument)),
+          e
+        );
       }
       done(e) {
         let t = e.response ?? e,
@@ -7467,7 +7471,7 @@
   var pc = g(h(), 1);
   function ai() {
     return F.decodeParams({
-      captionLang: "off",
+      captionLang: "zh-Hans",
       blockUpload: !0,
       blockImmersive: !0,
       blockShorts: !1,
