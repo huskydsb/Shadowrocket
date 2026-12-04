@@ -6987,7 +6987,9 @@
               vssId: `.${e}`,
               languageCode: e,
             });
-            n.push(s);
+            (n[o].kind && (s.kind = n[o].kind),
+              (s.isTranslatable = !0),
+              n.push(s));
           }
           if (Array.isArray(i)) {
             let s = c === 2 ? o : n.length - 1;
