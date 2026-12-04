@@ -7236,9 +7236,7 @@
         return (
           typeof $loon < "u"
             ? (n = "Loon")
-            : typeof $httpClient < "u"
-              ? (n = "Surge")
-              : typeof $task < "u" && (n = "QuanX"),
+            : typeof $task < "u" && (n = "QuanX"),
           ue.instances[n] || (ue.instances[n] = ue.classNames[n](e, n, t)),
           ue.instances[n]
         );
@@ -7296,10 +7294,14 @@
     }));
   var Ve = class extends K {
       getFn(e, t, n) {
-        let i = Ve.clientAdapter[t] || t,
-          r = super.getFn(e, i, n);
-        return t === "bodyBytes" && r instanceof ArrayBuffer
-          ? new Uint8Array(r)
+        let i = Ve.clientAdapter[t] || t;
+        let r = super.getFn(e, i, n);
+        return t === "bodyBytes" && r != null
+          ? r instanceof ArrayBuffer
+            ? new Uint8Array(r)
+            : ArrayBuffer.isView(r) && !(r instanceof Uint8Array)
+              ? new Uint8Array(r.buffer, r.byteOffset, r.byteLength)
+              : r
           : r;
       }
       setFn(e, t, n, i) {
@@ -7350,16 +7352,15 @@
           $done(e.response ? { response: t } : t));
       }
       decodeParams(e) {
-        return (
-          typeof $argument == "string" &&
-            !$argument.includes("{{{") &&
-            Object.assign(e, JSON.parse($argument)),
-          e
-        );
+        return typeof $argument == "string" && !$argument.includes("{{{")
+          ? Object.assign(e, JSON.parse($argument))
+          : $argument && typeof $argument == "object"
+            ? Object.assign(e, $argument)
+            : e;
       }
     },
     we = Ve;
-  pe(we, "clientAdapter", {});
+  pe(we, "clientAdapter", { bodyBytes: "body" });
   var G = class extends K {
       static transferBodyBytes(e, t) {
         return e instanceof ArrayBuffer
@@ -7466,7 +7467,7 @@
   var pc = g(h(), 1);
   function ai() {
     return F.decodeParams({
-      captionLang: "zh-Hans",
+      captionLang: "off",
       blockUpload: !0,
       blockImmersive: !0,
       blockShorts: !1,
