@@ -11,5 +11,7 @@ youtube.request.init = type=http-request, pattern=^https?:\/\/[\w-]+\.googlevide
 
 youtube.request.log_event = type=http-request, pattern=^https:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/log_event, script-path=https://raw.githubusercontent.com/huskydsb/Shadowrocket/main/Scripts/youtube.request.shadowrocket.js, requires-body=true, binary-body-mode=true, max-size=0
 
+youtube.timedtext.headers = type=http-request, pattern=^https:\/\/www\.youtube\.com\/api\/timedtext, script-path=https://raw.githubusercontent.com/huskydsb/Shadowrocket/main/Scripts/youtube.timedtext.headers.shadowrocket.js, requires-body=false
+
 [MITM]
-hostname = %APPEND% *.googlevideo.com, youtubei.googleapis.com
+hostname = %APPEND% *.googlevideo.com, youtubei.googleapis.com, www.youtube.com
