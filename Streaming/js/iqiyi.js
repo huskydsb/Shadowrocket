@@ -1,63 +1,105 @@
-let url = "https://www.iq.com/";
-let headers = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-};
+// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+var __steps = [], __t0 = Date.now();
+function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
+(function () {
+  function wrap(name, fn) {
+    return function (opts, cb) {
+      var url = (opts && opts.url) || String(opts);
+      __log(name + " " + url);
+      var t = Date.now();
+      return fn.call($httpClient, opts, function (err, resp, data) {
+        __log("→ " + (err ? "请求错误 " + err : "HTTP " + (resp && resp.status)) +
+          "，" + (Date.now() - t) + "ms" + (data ? "，响应 " + String(data).length + " 字节" : "，无响应体"));
+        cb(err, resp, data);
+      });
+    };
+  }
+  if ($httpClient.get) $httpClient.get = wrap("GET", $httpClient.get);
+  if ($httpClient.post) $httpClient.post = wrap("POST", $httpClient.post);
+  var _log = console.log;
+  console.log = function () {
+    var msg = Array.prototype.slice.call(arguments).join(" ");
+    __log(msg.slice(0, 300));
+    if (_log) _log.apply(console, arguments);
+  };
+  var _done = $done;
+  $done = function (arg) {
+    try {
+      if (arg && arg.response && arg.response.body) {
+        var o = JSON.parse(arg.response.body);
+        __log("判定 status=" + o.status + " region=" + (o.region || "-") + " message=" + String(o.message || "").replace(/\n/g, " / "));
+        o.steps = __steps;
+        arg.response.body = JSON.stringify(o);
+      }
+    } catch (e) {}
+    _done(arg);
+  };
+})();
 
-function getTimestamp() {
-    const now = new Date();
-    return `[${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}]`;
+// iQIYI 国际版（iq.com）地区检测
+// 方法：GET iq.com 首页，优先从响应头（Set-Cookie/Location）提取 mod 地区参数，兜底从 body 提取
+// 判据：取到合法 mod 值（2~3 字母，NTW→TW）=unlocked+region；取不到=error（本项是地区测试，不做封锁判定）
+let finished = false;
+function finish(status, region, message) {
+  if (finished) return;
+  finished = true;
+  $done({
+    response: {
+      status: 200,
+      headers: { "Content-Type": "application/json;charset=UTF-8" },
+      body: JSON.stringify({ status: status, region: region || "", message: message })
+    }
+  });
 }
 
-console.log(`${getTimestamp()} 🚀 开始发起 iQIYI 国际版解锁检测请求`);
-console.log(`${getTimestamp()} 🌐 请求 URL: ${url}`);
-console.log(`${getTimestamp()} 📋 请求 Headers: ${JSON.stringify(headers)}`);
+const HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+};
 
-$httpClient.get({ url: url, headers: headers }, function (error, response, body) {
-    let result = {};
+function normalizeMod(value) {
+  if (!value || !/^[A-Za-z]{2,3}$/.test(value)) return "";
+  let code = value.toUpperCase();
+  if (code === "NTW") code = "TW";
+  // region 只回两字母代码；三字母且非 NTW 的不回填，避免前端国旗渲染错位
+  return /^[A-Z]{2}$/.test(code) ? code : "";
+}
 
-    if (error) {
-        result.message = "iQIYI: 网络连接失败";
-        console.log(`${getTimestamp()} ❌ iQIYI 检测结果 - ${result.message}`);
-        console.log(`${getTimestamp()} 🔍 错误详情: ${error}`);
-        $done({
-            response: {
-                status: 200,
-                body: JSON.stringify(result),
-                headers: { "Content-Type": "application/json" }
-            }
-        });
-        return;
+$httpClient.get(
+  { url: "https://www.iq.com/", headers: HEADERS, timeout: 8000 },
+  function (err, resp, data) {
+    if (err) return finish("error", "", "iQIYI: 网络连接失败");
+    if (!resp || resp.status >= 400) {
+      return finish("error", "", "iQIYI: 检测异常 (HTTP " + (resp ? resp.status : "?") + ")");
     }
 
-    console.log(`${getTimestamp()} ✅ iQIYI 响应体获取成功`);
-    console.log(`${getTimestamp()} 📊 响应状态码: ${response.status}`);
-    console.log(`${getTimestamp()} 📄 响应头: ${JSON.stringify(response.headers)}`);
+    let region = "";
+    // 1) 响应头优先（照 RRC 读响应头 mod；键大小写都试，值可能是数组）
+    const headers = resp.headers || {};
+    const headerValues = [
+      headers["Set-Cookie"], headers["set-cookie"],
+      headers["Location"], headers["location"]
+    ];
+    for (let i = 0; i < headerValues.length && !region; i++) {
+      let v = headerValues[i];
+      if (!v) continue;
+      if (Array.isArray(v)) v = v.join("\n");
+      const m = String(v).match(/mod=([A-Za-z]{2,3})/);
+      if (m) region = normalizeMod(m[1]);
+    }
+    // 2) body 兜底：只认 "mod":"xx" 或 ?mod=/&mod= 形式，不取裸 mod= 首匹配
+    if (!region) {
+      const body = String(data || "");
+      const m = body.match(/"mod"\s*:\s*"([A-Za-z]{2,3})"/) || body.match(/[?&]mod=([A-Za-z]{2,3})/);
+      if (m) region = normalizeMod(m[1]);
+    }
 
-    if (body) {
-        let regionMatch = body.match(/mod=([a-z]+)/i);
-        if (regionMatch && regionMatch[1]) {
-            let regionCode = regionMatch[1].toUpperCase();
-            if (regionCode === "NTW") regionCode = "TW";
-
-            result.message = `iQIYI: 已解锁 ✅ (地区: ${regionCode})`;
-            console.log(`${getTimestamp()} 🌍 iQIYI 检测结果 - ${result.message}`);
-            console.log(`${getTimestamp()} 🔎 检测到的地区代码: ${regionCode}`);
-        } else {
-            result.message = "iQIYI: 未解锁 ❌ (地区信息缺失)";
-            console.log(`${getTimestamp()} ❌ iQIYI 检测结果 - ${result.message}`);
-            console.log(`${getTimestamp()} 🔍 响应体中未找到地区信息`);
-        }
+    if (!region && /mod[=:"']+int/i.test(String(data || ""))) {
+      // mod=int 为国际版（2026-12 实测 US 出口），可正常访问但不对应具体国家
+      finish("unlocked", "", "iQIYI: 已解锁 (国际版)");
+    } else if (region) {
+      finish("unlocked", region, "iQIYI: 已解锁 (地区: " + region + ")");
     } else {
-        result.message = "iQIYI: 检测失败，无法获取响应";
-        console.log(`${getTimestamp()} ❌ iQIYI 检测结果 - ${result.message}`);
-        console.log(`${getTimestamp()} 🔍 响应体为空`);
+      finish("error", "", "iQIYI: 检测异常（未取到地区信息）");
     }
-
-    $done({
-        response: {
-            status: 200,
-            body: JSON.stringify(result),
-            headers: { "Content-Type": "application/json" }
-        }
-    });
-});
+  }
+);
