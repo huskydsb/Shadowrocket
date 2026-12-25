@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,9 +37,9 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Peacock TV 解锁检测（移植自 RRC MediaUnlockTest_PeacockTV）
-// 方法：GET peacocktv.com。RRC 用最终跳转 URL 是否含 unavailable 判 No、200 判 Yes。
-//       小火箭拿不到最终 URL，改看 Location 头 + body 不可用文案。
-// 判据：Location/body 含 unavailable 或地区不可用文案 → locked；
+// 方法：GET peacocktv.com。RegionRestrictionCheck 以最终跳转 URL 是否含 unavailable 判定未解锁、200 判定已解锁。
+//       Shadowrocket 无法获取最终 URL，改检查 Location 头 + body 不可用文案。
+// 判据：Location/响应体含 unavailable 或地区不可用文案 → locked；
 //       HTTP 200 → unlocked；403/451 → locked；其他 → error。
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
