@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,10 +37,10 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Steam 地区/货币检测
-// 方法：GET store.steampowered.com 游戏页，body 取 priceCurrency 货币、
-//       响应头 Set-Cookie 解析 steamCountry 地区（两路互补，任一成功即可）。
+// 方法：GET store.steampowered.com 游戏页，响应体中提取 priceCurrency 货币、
+//       从响应头 Set-Cookie 解析 steamCountry 地区（两路互补，任一成功即可判定）。
 // 判据：Steam 全球可用、无地区封锁语义，取到地区或货币 → unlocked，
-//       message 写「地区 XX · 货币 YYY」；都取不到 → error。删旧版货币对照表。
+//       message 写入「地区 XX · 货币 YYY」；均无法获取时 → error。已移除旧版货币对照表。
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
 
@@ -67,13 +67,13 @@ $httpClient.get({
   const headers = (response && response.headers) || {};
   const body = data || "";
 
-  // 货币：body 内嵌 JSON 的 priceCurrency
+  // 货币：响应体内嵌 JSON 的 priceCurrency
   let currency = "";
   const cm = body.match(/"priceCurrency"\s*:\s*"([A-Za-z]{3})"/);
   if (cm) currency = cm[1].toUpperCase();
 
-  // 地区：Set-Cookie 里的 steamCountry=XX（值形如 US%7C...，只取前两字母）
-  // headers 键大小写不一、值可能是字符串或数组，全部兼容
+  // 地区：Set-Cookie 中的 steamCountry=XX（值形如 US%7C...，仅取前两个字母）
+  // headers 键名大小写不一，值可能为字符串或数组，均作兼容处理
   let region = "";
   let cookieRaw = headers["Set-Cookie"] || headers["set-cookie"] || headers["SET-COOKIE"] || "";
   if (Array.isArray(cookieRaw)) cookieRaw = cookieRaw.join("; ");
