@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,7 +37,7 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Niconico 解锁检测
-// 方法：视频页 so23017073 查地区限制文案 → 直播首页按 RRC 过滤取官方直播 ID → 直播页查 notAllowedCountry
+// 方法：视频页 so23017073 查地区限制文案 → 直播首页取直播 ID → 直播页查 notAllowedCountry
 // 判据：视频页含「同じ地域」=locked；直播页含 notAllowedCountry=partial（官方直播不可用）；两标记都无且视频页正向标记在=unlocked；正向标记不在=error
 let finished = false;
 function finish(status, region, message) {
@@ -58,10 +58,10 @@ const HEADERS = {
   "Accept-Language": "en-US,en;q=0.9"
 };
 
-// 照 RRC 的 liveID 过滤：切分后排除会员限定（isOfficialChannelMemberFree:true）、
+// 参照 RegionRestrictionCheck 的 liveID 过滤：切分后排除会员限定（isOfficialChannelMemberFree:true）、
 // playerProgram / ON_AIR 段，只保留含「話」（集数）的官方直播剧，取第一个 lv ID
 function extractLiveID(html) {
-  // 页面结构已变（isOfficialChannelMemberFree 标记消失），取第一个 lv ID
+  // 页面结构已变更（isOfficialChannelMemberFree 标记已移除），取第一个 lv ID
   const m = String(html || "").match(/lv[0-9]{6,}/);
   return m ? m[0] : null;
 }
@@ -75,7 +75,7 @@ $httpClient.get(
     if (videoPage.indexOf("同じ地域") !== -1) {
       return finish("locked", "", "Niconico: 未解锁（地区限制）");
     }
-    // 正向校验：确认拿到的是正常视频页（播放器/标题标记），防验证码页、空壳页误报解锁
+    // 正向校验：确认获取到的是正常视频页（播放器/标题标记），防验证码页、空白页面误报解锁
     const hasPositiveMark =
       videoPage.indexOf("so23017073") !== -1 &&
       /<title[^>]*>[^<]*ニコニコ|watch-page|VideoPlayer|data-nico/i.test(videoPage);
