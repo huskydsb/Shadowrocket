@@ -36,86 +36,27 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
   };
 })();
 
-// Starz 解锁检测
-// 方法：两步法——先 GET starz.com header 接口拿 authorization 文本，
-//       再带 AuthTokenAuthorization 头 GET auth.starz.com geolocation 接口。
-// 判据：isAllowedAccess && isAllowedCountry && !isKnownProxy → unlocked+country；
-//       isKnownProxy → locked（代理被识别）；!isAllowedCountry → locked（地区未开通）；
-//       字段缺失/其余组合 → error。每步都判 err 与 HTTP 状态码，不打印 authorization。
-
+// 方法：GET starz.com/us/en/ 首页内嵌 Country 字段（geolocation 接口已 403）
+// 判据：Country=US → unlocked；其他 → locked；取不到 → error
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
-const HEADERS = { "User-Agent": UA, "Referer": "https://www.starz.com/us/en/" };
-// 注意：URL 末尾 hash 为写死值（与 RRC 同款），站点轮换后此接口会失效，
-// 届时需从 starz.com 首页动态提取或更新 hash。
-const URL_AUTHORIZATION = "https://www.starz.com/sapi/header/v1/starz/us/09b397fc9eb64d5080687fc8a218775b";
-const URL_GEOLOCATION = "https://auth.starz.com/api/v4/User/geolocation";
-
 let finished = false;
 function finish(status, region, message) {
   if (finished) return;
   finished = true;
-  $done({
-    response: {
-      status: 200,
-      headers: { "Content-Type": "application/json;charset=UTF-8" },
-      body: JSON.stringify({ status: status, region: region || "", message: message })
-    }
-  });
+  $done({ response: { status: 200, headers: { "Content-Type": "application/json;charset=UTF-8" },
+    body: JSON.stringify({ status: status, region: region || "", message: message }) } });
 }
-
 $httpClient.get({
-  url: URL_AUTHORIZATION,
-  timeout: 8000,
-  headers: HEADERS
-}, function (err, response, data) {
-  if (err) return finish("error", "", "Starz: 连接失败 (" + err + ")");
-  const code = response ? response.status : 0;
-  const authorization = (data || "").trim();
-  if (code !== 200 || !authorization) {
-    return finish("error", "", "Starz: 获取授权失败 (HTTP " + code + ")");
-  }
-
-  $httpClient.get({
-    url: URL_GEOLOCATION,
-    timeout: 8000,
-    headers: Object.assign({}, HEADERS, { "AuthTokenAuthorization": authorization })
-  }, function (err2, response2, data2) {
-    if (err2) return finish("error", "", "Starz: 连接失败 (" + err2 + ")");
-    const code2 = response2 ? response2.status : 0;
-    if (code2 !== 200 || !data2) {
-      return finish("error", "", "Starz: 检测异常 (HTTP " + code2 + ")");
-    }
-
-    let result;
-    try {
-      result = JSON.parse(data2);
-    } catch (e) {
-      return finish("error", "", "Starz: 检测异常 (响应非 JSON)");
-    }
-
-    const isAllowedAccess = result.isAllowedAccess;
-    const isAllowedCountry = result.isAllowedCountry;
-    const isKnownProxy = result.isKnownProxy;
-    const country = result.country ? String(result.country).toUpperCase() : "";
-    const region = /^[A-Z]{2}$/.test(country) ? country : "";
-
-    if (typeof isAllowedAccess !== "boolean" ||
-        typeof isAllowedCountry !== "boolean" ||
-        typeof isKnownProxy !== "boolean") {
-      return finish("error", region, "Starz: 检测异常 (判定字段缺失)");
-    }
-    if (isKnownProxy) {
-      return finish("locked", region, "Starz: 未解锁 (代理被识别" + (region ? "，地区: " + region : "") + ")");
-    }
-    if (!isAllowedCountry) {
-      return finish("locked", region, "Starz: 未解锁 (地区未开通" + (region ? ": " + region : "") + ")");
-    }
-    if (isAllowedAccess && isAllowedCountry && !isKnownProxy) {
-      return finish("unlocked", region, "Starz: 已解锁" + (region ? " (地区: " + region + ")" : ""));
-    }
-    if (!isAllowedAccess) {
-      return finish("locked", region, "Starz: 未解锁 (访问被拒" + (region ? "，地区: " + region : "") + ")");
-    }
-    return finish("error", region, "Starz: 检测异常 (未知字段组合)");
-  });
+  url: "https://www.starz.com/us/en/",
+  timeout: 10000,
+  headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9" }
+}, function (err, resp, data) {
+  if (err) return finish("error", "", "Starz: 网络连接失败");
+  if (!resp || resp.status !== 200) return finish("error", "", "Starz: 检测异常 (HTTP " + (resp ? resp.status : "?") + ")");
+  const body = String(data || "");
+  const m = body.match(/Country"\s*:\s*"([A-Z]{2})"/) || body.match(/countryCode"\s*:\s*"([a-z]{2})"/);
+  const region = m ? m[1].toUpperCase() : "";
+  if (!region) return finish("error", "", "Starz: 检测异常（未取到地区信息）");
+  if (region === "US") return finish("unlocked", "US", "Starz: 已解锁 (地区: US)");
+  return finish("locked", region, "Starz: 未解锁 (地区: " + region + "，仅美国可用)");
 });
