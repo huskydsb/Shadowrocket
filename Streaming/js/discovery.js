@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,10 +37,10 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Discovery+ 解锁测试（移植自 RegionRestrictionCheck MediaUnlockTest_DiscoveryPlus）
-// 检测方法：三步串行：bootstrapInfo 取 baseApiUrl/realm → /token 取匿名短期 token（随机 deviceId）
-//           → cms/routes/tabbed-home 带 st cookie 查首页内容
+// 检测方法：三步串行：bootstrapInfo 获取 baseApiUrl/realm → /token 获取匿名短期 token（deviceId 随机生成）
+//           → cms/routes/tabbed-home 带 st cookie 查询首页内容
 // 判据：realm=dplusapac → locked（亚太未开通）；响应含 unavailable/not yet available → locked；
-//       含 relationships → unlocked+mainTerritoryCode 地区；两者皆无 → error
+//       含 relationships 字段 → unlocked+mainTerritoryCode 地区；两者均不存在 → error
 (function () {
   var finished = false;
   function finish(status, region, message) {
