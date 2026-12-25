@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,9 +37,9 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // BBC iPlayer 解锁检测（移植自 RRC MediaUnlockTest_BBCiPLAYER）
-// 方法：GET BBC mediaselector 接口（bbc_one_london 直播流选择），看返回标记。
-// 判据：body 含 "vs-hls-push-uk" → unlocked+GB（拿到英国 HLS 流）；
-//       含 "geolocation" → locked（地理封锁）；两者皆无 → error。
+// 方法：GET BBC mediaselector 接口（bbc_one_london 直播流选择），检查返回标记。
+// 判据：响应体含 "vs-hls-push-uk" → unlocked+GB（拿到英国 HLS 流）；
+//       含 "geolocation" → locked（地理封锁）；两者均不存在 → error。
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
 
