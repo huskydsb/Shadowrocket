@@ -70,7 +70,7 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
       return finish("locked", "", "Coupang Play: 未解锁（该地区不可用）");
     }
     if (response.status === 403) return finish("locked", "", "Coupang Play: 未解锁 (403)");
-    if (response.status === 200) return finish("partial", "", "Coupang Play: 首页可访问，但无地区判定标记（RRC 判据靠最终跳转 URL，小火箭拿不到），无法确认是否解锁");
+    if (response.status === 200) return finish("partial", "", "Coupang Play: 服务可达，地区判定信息不足，结果待确认");
     return finish("error", "", "Coupang Play: 请求失败，状态码 " + response.status);
   });
 })();
