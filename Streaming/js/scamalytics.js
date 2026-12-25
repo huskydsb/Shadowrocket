@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,9 +37,9 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Scamalytics IP 欺诈评分
-// 检测方法：ipwho.is 取出口 IP/地理/ISP → scamalytics.com/search 抓 <pre> 里的 score/risk
-// 判据：score 必须为数字才算成功；risk low → unlocked、medium → partial、
-//       high/very high → locked；取不到 score → error
+// 检测方法：ipwho.is 获取出口 IP、地理位置与 ISP → scamalytics.com/search 提取 <pre> 里的 score/risk
+// 判据：score 必须为数字判定为成功；risk low → unlocked、medium → partial、
+//       high/very high → locked；无法获取 score → error
 (function () {
   var finished = false;
   function finish(status, region, message) {
