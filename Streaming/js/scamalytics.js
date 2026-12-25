@@ -1,159 +1,117 @@
-function getFormattedDate() {
-    const date = new Date();
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    const hours = String(date.getHours()).padStart(2, "0");
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-    const seconds = String(date.getSeconds()).padStart(2, "0");
-    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
-}
+// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+var __steps = [], __t0 = Date.now();
+function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
+(function () {
+  function wrap(name, fn) {
+    return function (opts, cb) {
+      var url = (opts && opts.url) || String(opts);
+      __log(name + " " + url);
+      var t = Date.now();
+      return fn.call($httpClient, opts, function (err, resp, data) {
+        __log("→ " + (err ? "请求错误 " + err : "HTTP " + (resp && resp.status)) +
+          "，" + (Date.now() - t) + "ms" + (data ? "，响应 " + String(data).length + " 字节" : "，无响应体"));
+        cb(err, resp, data);
+      });
+    };
+  }
+  if ($httpClient.get) $httpClient.get = wrap("GET", $httpClient.get);
+  if ($httpClient.post) $httpClient.post = wrap("POST", $httpClient.post);
+  var _log = console.log;
+  console.log = function () {
+    var msg = Array.prototype.slice.call(arguments).join(" ");
+    __log(msg.slice(0, 300));
+    if (_log) _log.apply(console, arguments);
+  };
+  var _done = $done;
+  $done = function (arg) {
+    try {
+      if (arg && arg.response && arg.response.body) {
+        var o = JSON.parse(arg.response.body);
+        __log("判定 status=" + o.status + " region=" + (o.region || "-") + " message=" + String(o.message || "").replace(/\n/g, " / "));
+        o.steps = __steps;
+        arg.response.body = JSON.stringify(o);
+      }
+    } catch (e) {}
+    _done(arg);
+  };
+})();
 
-function handleError(message, error = null) {
-    console.error(`[${getFormattedDate()}] 🛑 错误处理:`, message, error || "");
-    $notification.post("错误", "操作失败", message);
-    $done({ response: { status: 200, body: JSON.stringify({ message }) } });
-}
-
-const headers = {
-    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1",
-    "Upgrade-Insecure-Requests": "1",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "zh-CN,zh-Hans;q=0.9",
-    "Accept-Encoding": "gzip, deflate",
-    "Connection": "keep-alive"
-};
-
-var ipApiParams = {
-    url: "http://ip-api.com/json/",
-    timeout: 5000,
-    headers: headers,
-};
-
-function fetchIpInfo() {
-    console.log(`[${getFormattedDate()}] 📝 开始获取IP信息...`);
-
-    $httpClient.get(ipApiParams, function(error, response, data) {
-        if (error || !data || data.trim() === "") {
-            return handleError("获取IP信息失败，请检查接口或网络状态。", error);
-        }
-
-        console.log(`[${getFormattedDate()}] ✅ 成功获取IP信息:`, data);
-
-        let ipInfo;
-        try {
-            ipInfo = JSON.parse(data);
-            console.log(`[${getFormattedDate()}] ✅ 解析IP信息成功:`, ipInfo);
-        } catch (e) {
-            return handleError("解析IP信息JSON时出错:", e);
-        }
-
-        if (ipInfo.status === "success") {
-            let ipValue = ipInfo.query;
-            let city = ipInfo.city || "N/A";
-            let country = ipInfo.country || "N/A";
-            let isp = ipInfo.isp || "N/A";
-            let org = ipInfo.org || "N/A";
-            let as = ipInfo.as || "N/A";
-
-            console.log(`[${getFormattedDate()}] 🌍 IP地址: ${ipValue}, 城市: ${city}, 国家: ${country}, ISP: ${isp}, 组织: ${org}, ASN: ${as}`);
-
-            var requestParams = {
-                url: `https://scamalytics.com/search?ip=${ipValue}`,
-                timeout: 5000,
-                headers: headers,
-            };
-
-            console.log(`[${getFormattedDate()}] 📝 开始请求Scamalytics IP详情...`);
-
-            $httpClient.get(requestParams, function(error, response, data) {
-                if (error) {
-                    return handleError("获取Scamalytics IP详情时出错:", error);
-                }
-
-                if (!data || data.trim() === "") {
-                    return handleError("Scamalytics返回内容为空，请检查接口是否有效。");
-                }
-
-                console.log(`[${getFormattedDate()}] ✅ 成功获取Scamalytics IP详情:`, data);
-
-                let preRegex = /<pre[^>]*>([\s\S]*?)<\/pre>/i;
-                let preMatch = data.match(preRegex);
-                let preContent = preMatch ? preMatch[1] : null;
-
-                let score = "N/A";
-                let risk = "N/A";
-                if (preContent) {
-                    console.log(`[${getFormattedDate()}] 🔍 提取到<pre>标签内容:`, preContent);
-
-                    const kvRegex = /"?(ip|score|risk)"?\s*:\s*"?(.*?)"?(\s|,|}|$)/gi;
-                    const dataObj = {};
-
-                    let match;
-                    while ((match = kvRegex.exec(preContent)) !== null) {
-                        const key = match[1].toLowerCase().trim();
-                        const value = match[2].trim();
-                        if (key && value) dataObj[key] = value;
-                    }
-
-                    score = dataObj.score || "N/A";
-                    risk = dataObj.risk || "N/A";
-                }
-
-                var riskemoji, riskDescription;
-                switch (risk) {
-                    case "very high":
-                        riskemoji = "🔴";
-                        riskDescription = "非常高风险";
-                        break;
-                    case "high":
-                        riskemoji = "🟠";
-                        riskDescription = "高风险";
-                        break;
-                    case "medium":
-                        riskemoji = "🟡";
-                        riskDescription = "中等风险";
-                        break;
-                    case "low":
-                        riskemoji = "🟢";
-                        riskDescription = "低风险";
-                        break;
-                    default:
-                        riskemoji = "⚪";
-                        riskDescription = "未知风险";
-                        break;
-                }
-
-                console.log(`[${getFormattedDate()}] 🔍 风险等级: ${riskemoji} ${riskDescription}, 欺诈分数: ${score}`);
-
-                let scamInfo = {
-                    message: `IP欺诈评分查询结果：<br>IP地址: ${ipValue}<br>IP城市: ${city}<br>IP国家: ${country}<br>IP欺诈分数: ${score}<br>IP风险等级: ${riskemoji} ${riskDescription}<br>ISP: ${isp}<br>组织: ${org}<br>ASN: ${as}`
-                };
-
-                console.log(`[${getFormattedDate()}] ✅ 最终结果:
-                    IP欺诈评分查询结果：
-                    IP地址: ${ipValue}
-                    IP城市: ${city}
-                    IP国家: ${country}
-                    IP欺诈分数: ${score}
-                    IP风险等级: ${riskemoji} ${riskDescription}
-                    ISP: ${isp}
-                    组织: ${org}
-                    ASN: ${as}
-                `);
-
-                $done({
-                    response: {
-                        status: 200,
-                        body: JSON.stringify(scamInfo),
-                        headers: { "Content-Type": "application/json" }
-                    }
-                });
-            });
-        } else {
-            return handleError("IP信息获取失败，请检查接口或网络状态。");
-        }
+// Scamalytics IP 欺诈评分
+// 检测方法：ipwho.is 取出口 IP/地理/ISP → scamalytics.com/search 抓 <pre> 里的 score/risk
+// 判据：score 必须为数字才算成功；risk low → unlocked、medium → partial、
+//       high/very high → locked；取不到 score → error
+(function () {
+  var finished = false;
+  function finish(status, region, message) {
+    if (finished) return;
+    finished = true;
+    $done({
+      response: {
+        status: 200,
+        headers: { "Content-Type": "application/json;charset=UTF-8" },
+        body: JSON.stringify({ status: status, region: region || "", message: message })
+      }
     });
-}
+  }
+  var UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1";
 
-fetchIpInfo();
+  $httpClient.get({
+    url: "https://ipwho.is/",
+    timeout: 8000,
+    headers: { "User-Agent": UA, "Accept": "application/json" }
+  }, function (err, response, data) {
+    if (err) return finish("error", "", "Scamalytics: 获取出口 IP 失败（网络）");
+    if (!response || response.status !== 200 || !data) {
+      return finish("error", "", "Scamalytics: 获取出口 IP 失败，状态码 " + (response ? response.status : "无响应"));
+    }
+    var info;
+    try { info = JSON.parse(data); } catch (e) {
+      return finish("error", "", "Scamalytics: 出口 IP 响应解析失败");
+    }
+    var ip = info && info.ip;
+    if (!ip || info.success === false) {
+      return finish("error", "", "Scamalytics: 未能获取出口 IP");
+    }
+    var region = (info.country_code || "").toUpperCase();
+    var city = info.city || "";
+    var country = info.country || region;
+    var isp = (info.connection && info.connection.isp) || "";
+
+    $httpClient.get({
+      url: "https://scamalytics.com/search?ip=" + encodeURIComponent(ip),
+      timeout: 8000,
+      headers: {
+        "User-Agent": UA,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9"
+      }
+    }, function (err2, response2, data2) {
+      if (err2) return finish("error", region, "Scamalytics: 查询失败（网络）\nIP: " + ip);
+      if (!response2 || response2.status !== 200 || !data2) {
+        return finish("error", region, "Scamalytics: 查询失败，状态码 " + (response2 ? response2.status : "无响应") + "\nIP: " + ip);
+      }
+      var pre = data2.match(/<pre[^>]*>([\s\S]*?)<\/pre>/i);
+      var scope = pre ? pre[1] : data2;
+      var sm = scope.match(/"?score"?\s*:\s*"?(\d+(?:\.\d+)?)"?/i);
+      var rm = scope.match(/"?risk"?\s*:\s*"?(very high|high|medium|low)"?/i);
+      if (!sm) {
+        return finish("error", region, "Scamalytics: 未能解析欺诈分数\nIP: " + ip);
+      }
+      var score = sm[1];
+      var risk = rm ? rm[1].toLowerCase() : "";
+      var riskText = { "low": "低风险", "medium": "中等风险", "high": "高风险", "very high": "非常高风险" }[risk] || "未知风险";
+      var status = risk === "low" ? "unlocked"
+        : risk === "medium" ? "partial"
+        : (risk === "high" || risk === "very high") ? "locked"
+        : "partial";
+      var lines = [
+        "IP: " + ip,
+        "地区: " + [country, city].filter(Boolean).join(" / "),
+        isp ? "ISP: " + isp : "",
+        "欺诈分数: " + score,
+        "风险等级: " + riskText + (risk ? " (" + risk + ")" : "")
+      ].filter(Boolean);
+      return finish(status, region, lines.join("\n"));
+    });
+  });
+})();
