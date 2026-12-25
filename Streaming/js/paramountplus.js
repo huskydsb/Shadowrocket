@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -39,10 +39,10 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 // Paramount+ 解锁检测
 // 方法：GET paramountplus.com 首页，多路提取站点判定的地区。
 // 判据：依次看响应头 X-Real-Server 下划线前段、Location 头路径段、
-//       body 里 "countryCode":"XX" / locale / canonical 路径段；
+//       响应体中 "countryCode":"XX" / locale / canonical 路径段；
 //       提取到 INTL/INTERNATIONAL → locked；两字母地区且 HTTP 200 → unlocked+region；
-//       200 但提取不到 → error（不默认 US，避免编造地区）；403 → locked；其他非 200 → error。
-//       （RRC 用最终跳转 URL 判地区，小火箭 $httpClient 拿不到最终 URL，故多路提取替代。）
+//       200 但提无法获取 → error（不默认判定为 US，避免推测地区）；403 → locked；其他非 200 → error。
+//       （RRC 用最终跳转 URL 判地区，Shadowrocket 的 $httpClient 无法获取最终 URL，故以多路提取替代。）
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
 
@@ -59,7 +59,7 @@ function finish(status, region, message) {
   });
 }
 
-// 候选值归一化：INTL/INTERNATIONAL 原样返回，两字母大写返回，其余视为无效
+// 候选值归一化：INTL/INTERNATIONAL 原样返回，两字母转换为大写返回，其余视为无效
 function normalize(v) {
   if (!v) return "";
   const s = String(v).trim().toUpperCase();
@@ -91,7 +91,7 @@ $httpClient.get({
     if (lm) region = normalize(lm[1]);
   }
 
-  // 3) body 里的 countryCode / locale / canonical 路径
+  // 3) 响应体中的 countryCode / locale / canonical 路径
   if (!region) {
     const cm = body.match(/"countryCode"\s*:\s*"([A-Za-z]{2,13})"/) ||
                body.match(/"country_code"\s*:\s*"([A-Za-z]{2,13})"/);
