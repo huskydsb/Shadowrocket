@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,9 +37,9 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Google Gemini 解锁检测（移植自 RRC WebTest_Gemini）
-// 方法：GET gemini.google.com，看页面内嵌数据标记。
+// 方法：GET gemini.google.com，检查页面内嵌数据标记。
 // 判据：不可用文案 → locked；地区码(,2,1,200,"XXX") + 输入区标记 → unlocked；
-//       只有地区码 → partial；取不到地区 → error。（RRC 旧标记 45631641 已失效，2026-12 实测修正）
+//       仅有地区码 → partial；无法获取地区时返回 error。（RegionRestrictionCheck 旧标记 45631641 已失效，2026-12 实测后修正）
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
 
@@ -75,12 +75,12 @@ $httpClient.get({
   const MAP3 = {USA:"US",JPN:"JP",KOR:"KR",GBR:"GB",DEU:"DE",FRA:"FR",CAN:"CA",AUS:"AU",TWN:"TW",HKG:"HK",SGP:"SG",IND:"IN",BRA:"BR",MEX:"MX",ESP:"ES",ITA:"IT",NLD:"NL",CHE:"CH",SWE:"SE",NOR:"NO",DNK:"DK",FIN:"FI",POL:"PL",TUR:"TR",IDN:"ID",THA:"TH",VNM:"VN",PHL:"PH",MYS:"MY",NZL:"NZ",ZAF:"ZA",ARE:"AE",SAU:"SA",ISR:"IL",EGY:"EG",ARG:"AR",CHL:"CL",COL:"CO",PER:"PE",UKR:"UA",RUS:"RU",CHN:"CN"};
   const region = MAP3[country3] || "";
 
-  // 地区不可用页的明确文案（2026-12 实测：可用区页面无此文案）
+  // 地区不可用页面的明确文案（2026-12 实测：可用地区页面无此文案）
   if (/isn't available in your country|not available in your country|unavailable in your country/i.test(body)) {
     return finish("locked", region, "Gemini: 未解锁（该地区不可用）");
   }
-  // RRC 旧标记 45631641,null,true 已失效（2026-12 实测可用区页面无此标记）；
-  // 新判据：取到地区码 + 页面含输入区标记（input-area/ql-editor）→ 已解锁
+  // RegionRestrictionCheck 旧标记 45631641,null,true 已失效（2026-12 实测可用地区页面无此标记）；
+  // 新判据：获取到地区码且页面含输入区标记（input-area/ql-editor）时判定为已解锁
   const hasInput = body.indexOf("input-area") !== -1 || body.indexOf("ql-editor") !== -1;
   if (country3 && hasInput) {
     return finish("unlocked", region, "Gemini: 已解锁 (地区: " + country3 + ")");
