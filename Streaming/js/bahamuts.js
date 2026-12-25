@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,8 +37,8 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Bahamut Anime（巴哈姆特动画疯）解锁检测
-// 方法：getdeviceid.php 取 deviceid → token.php 取播放令牌 → 首页取 data-geo 地区（照 RRC MediaUnlockTest_BahamutAnime）
-// 判据：token 响应含 animeSn 才算解锁（data-geo 只标注地区）；不含 animeSn 为未解锁；deviceid 取不到/网络错误为异常
+// 方法：getdeviceid.php 获取 deviceid，token.php 获取播放令牌，首页获取 data-geo 地区（参照 RegionRestrictionCheck MediaUnlockTest_BahamutAnime）
+// 判据：token 响应含 animeSn 判定为已解锁（data-geo 只标注地区）；不含 animeSn 为未解锁；deviceid 无法获取/网络错误为异常
 let finished = false;
 function finish(status, region, message) {
   if (finished) return;
@@ -53,9 +53,9 @@ function finish(status, region, message) {
 }
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-const SN = "37783"; // 测试番剧 sn（写死，有下架风险，下架时需换 sn）
+const SN = "37783"; // 测试番剧 sn（固定，有下架风险，下架时需换 sn）
 
-// 从响应头提取 Set-Cookie 的 name=value 部分，拼成 Cookie 请求头手动转发
+// 从响应头提取 Set-Cookie 的 name=value 部分，拼接为 Cookie 请求头手动转发
 function cookieFrom(headers) {
   if (!headers) return "";
   let raw = headers["Set-Cookie"] || headers["set-cookie"] || "";
