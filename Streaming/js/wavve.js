@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,8 +37,8 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Wavve 解锁测试（移植自 RegionRestrictionCheck MediaUnlockTest_Wavve）
-// 检测方法：GET apis.wavve.com/fz/streaming 请求一部写死电影的 DASH 流地址，只看 HTTP 状态码
-//           apikey 为 Wavve 网页端公开客户端参数（与 RRC 同款），非账号凭据；guid 运行时随机生成
+// 检测方法：GET apis.wavve.com/fz/streaming 请求一部固定电影的 DASH 流地址，仅检查 HTTP 状态码
+//           apikey 为 Wavve 网页端公开客户端参数（与 RRC 同款），非账号凭据；guid 于运行时随机生成
 // 判据：200 → unlocked (KR)；403/550 → locked；其他状态码/网络失败 → error
 (function () {
   var finished = false;
