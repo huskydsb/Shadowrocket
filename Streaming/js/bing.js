@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,9 +37,9 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Bing 地区测试
-// 检测方法：GET bing.com/search?q=curl，看页面地区标记（同 RRC RegionTest_Bing）
+// 检测方法：GET bing.com/search?q=curl，检查页面地区标记（与 RegionRestrictionCheck 相同 RegionTest_Bing）
 // 判据：含 cn.bing.com → partial/CN（国内版）；含 Risky 标记 → partial；
-//       取到 Region → unlocked；取不到 → error
+//       取到 Region → unlocked；无法获取 → error
 (function () {
   var finished = false;
   function finish(status, region, message) {
