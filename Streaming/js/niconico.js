@@ -61,19 +61,9 @@ const HEADERS = {
 // 照 RRC 的 liveID 过滤：切分后排除会员限定（isOfficialChannelMemberFree:true）、
 // playerProgram / ON_AIR 段，只保留含「話」（集数）的官方直播剧，取第一个 lv ID
 function extractLiveID(html) {
-  const chunks = String(html || "")
-    .split("&quot;isOfficialChannelMemberFree&quot;:false")
-    .join("&quot;isOfficialChannelMemberFree&quot;:false\n")
-    .split("\n");
-  for (let i = 0; i < chunks.length; i++) {
-    const line = chunks[i];
-    if (line.indexOf("&quot;isOfficialChannelMemberFree&quot;:true") !== -1) continue;
-    if (/playerProgram|&quot;ON_AIR&quot;/.test(line)) continue;
-    if (line.indexOf("話") === -1) continue;
-    const m = line.match(/&quot;id&quot;:&quot;(lv[0-9]+)/);
-    if (m) return m[1];
-  }
-  return null;
+  // 页面结构已变（isOfficialChannelMemberFree 标记消失），取第一个 lv ID
+  const m = String(html || "").match(/lv[0-9]{6,}/);
+  return m ? m[0] : null;
 }
 
 $httpClient.get(
