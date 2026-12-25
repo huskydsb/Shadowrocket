@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,11 +37,11 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Max (HBO Max) 解锁检测
-// 方法：GET max.com 首页（不截断 body），从页面语言路径动态提取当前开通国家集。
-// 判据：名单 = body 里所有 "url":"/xx/xx" 的第一段国家码 + US；
-//       region 优先 countryCode=XX（含重定向 Location 头），兜底 "userCountry":"XX"；
-//       名单为空或 region 取不到 → error；region 在名单 → unlocked，否则 locked。
-//       （旧版写死约 70 国名单会随扩区过期，且截断 10KB 可能截掉地区字段，故改动态名单。）
+// 方法：GET max.com 首页（不截断响应体），从页面语言路径动态提取当前开通国家集。
+// 判据：名单 = 响应体中所有 "url":"/xx/xx" 的第一段国家码 + US；
+//       region 优先取 countryCode=XX（含重定向 Location 头），备用取 "userCountry":"XX"；
+//       名单为空或无法获取 region → error；region 在名单 → unlocked，否则 locked。
+//       （旧版固定约 70 国名单会随服务扩区而过期，且截断响应可能丢失地区字段，故改为动态提取名单。）
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
 
@@ -68,7 +68,7 @@ $httpClient.get({
   const headers = (response && response.headers) || {};
   const body = data || "";
 
-  // 动态开通名单：语言路径 /国家/语言
+  // 动态开通名单：语言路径为 /国家/语言
   const opened = {};
   const urlRe = /"countryCode"\s*:\s*"([a-z]{2})"/g;
   let m;
@@ -76,7 +76,7 @@ $httpClient.get({
   opened["US"] = true;
   const openedCount = Object.keys(opened).length;
 
-  // 当前地区：countryCode=XX 优先（body 或 Location 头），兜底 userCountry
+  // 当前地区：优先取 countryCode=XX（响应体或 Location 头），备用取 userCountry
   let region = "";
   const cc = body.match(/countryCode=([A-Za-z]{2})/) ||
              String(headers["Location"] || headers["location"] || "").match(/countryCode=([A-Za-z]{2})/);
