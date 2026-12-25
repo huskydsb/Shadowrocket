@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -36,7 +36,7 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
   };
 })();
 
-// 方法：GET claude.ai/api/organizations（轻量接口，首页 500KB 易超时）
+// 方法：GET claude.ai/api/organizations（轻量接口，避免首页响应过大导致超时）
 // 判据：app-unavailable-in-region/地区文案/451 → locked；401/403（需登录）或 200 → unlocked；
 //       网络错误自动重试一次；其他 → error
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
