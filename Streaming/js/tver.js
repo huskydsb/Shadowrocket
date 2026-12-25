@@ -37,7 +37,7 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // TVer 解锁测试（移植自 RegionRestrictionCheck MediaUnlockTest_TVer）
-// 检测方法：五步串行：创建匿名 platform 用户 → callHome 取一集节目 ID → statics 取剧集信息
+// 检测方法：五步串行：创建匿名 platform 用户 → callHome 取一集节目 ID（海外返回空 result 即地区受限） → statics 取剧集信息
 //           （accountID/playerID/videoID/videoRefID）→ Brightcove 播放器 JS 取 policyKey
 //           → Brightcove playback API 查 error_subcode
 // 判据：error_subcode=CLIENT_GEO → locked；无 error_subcode → unlocked (JP)；
@@ -90,14 +90,18 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
     var token = pick(data, "platform_token");
     if (!uid || !token) return fail("创建用户响应异常");
 
-    // 2. callHome 取一集节目 ID
+    // 2. callHome 取一集节目 ID（海外返回空 result 即地区受限）
     var h2 = headers("https://tver.jp");
     h2["x-tver-platform-type"] = "web";
     var url2 = "https://platform-api.tver.jp/service/api/v1/callHome?platform_uid=" +
       encodeURIComponent(uid) + "&platform_token=" + encodeURIComponent(token) +
-      "&require_data=mylist%2Cresume%2Clater";
+      "";
     req("get", url2, h2, null, function (err2, data2) {
       if (err2) return fail("callHome");
+      // 海外出口 callHome 返回空 result（2026-12 实测），即地区受限
+      if (/"result"\s*:\s*\{\s*\}/.test(data2)) {
+        return finish("locked", "", "TVer: 未解锁（地区受限，仅日本可用）");
+      }
       var episodeId = "";
       // 照 RRC：优先 variety.catchup.recomend 组件后的第一个 id
       var seg = data2.split(/variety\.catchup\.recomend/)[1] || "";
