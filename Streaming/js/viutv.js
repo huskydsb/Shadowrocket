@@ -1,64 +1,104 @@
-let url = "https://api.viu.now.com/p8/3/getLiveURL";
-let headers = {
-    "Content-Type": "application/json",
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/92.0.4515.107 Safari/537.36"
-};
-let data = JSON.stringify({
-    "callerReferenceNo": "20210726112323",
-    "contentId": "099",
-    "contentType": "Channel",
-    "channelno": "099",
-    "mode": "prod",
-    "deviceId": "29b3cb117a635d5b56",
-    "deviceType": "ANDROID_WEB"
-});
+// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+var __steps = [], __t0 = Date.now();
+function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
+(function () {
+  function wrap(name, fn) {
+    return function (opts, cb) {
+      var url = (opts && opts.url) || String(opts);
+      __log(name + " " + url);
+      var t = Date.now();
+      return fn.call($httpClient, opts, function (err, resp, data) {
+        __log("→ " + (err ? "请求错误 " + err : "HTTP " + (resp && resp.status)) +
+          "，" + (Date.now() - t) + "ms" + (data ? "，响应 " + String(data).length + " 字节" : "，无响应体"));
+        cb(err, resp, data);
+      });
+    };
+  }
+  if ($httpClient.get) $httpClient.get = wrap("GET", $httpClient.get);
+  if ($httpClient.post) $httpClient.post = wrap("POST", $httpClient.post);
+  var _log = console.log;
+  console.log = function () {
+    var msg = Array.prototype.slice.call(arguments).join(" ");
+    __log(msg.slice(0, 300));
+    if (_log) _log.apply(console, arguments);
+  };
+  var _done = $done;
+  $done = function (arg) {
+    try {
+      if (arg && arg.response && arg.response.body) {
+        var o = JSON.parse(arg.response.body);
+        __log("判定 status=" + o.status + " region=" + (o.region || "-") + " message=" + String(o.message || "").replace(/\n/g, " / "));
+        o.steps = __steps;
+        arg.response.body = JSON.stringify(o);
+      }
+    } catch (e) {}
+    _done(arg);
+  };
+})();
 
-function getTimestamp() {
-    const now = new Date();
-    return `[${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}]`;
+// ViuTV 解锁检测
+// 方法：POST api.viu.now.com/p8/3/getLiveURL 取频道 099 直播地址（照原脚本/RRC），deviceId 运行时随机生成
+// 判据：responseCode SUCCESS=unlocked（region HK）；GEO_CHECK_FAIL=locked；其他/解析失败=error
+let finished = false;
+function finish(status, region, message) {
+  if (finished) return;
+  finished = true;
+  $done({
+    response: {
+      status: 200,
+      headers: { "Content-Type": "application/json;charset=UTF-8" },
+      body: JSON.stringify({ status: status, region: region || "", message: message })
+    }
+  });
 }
 
-console.log(`${getTimestamp()} 🚀 开始发起 ViuTV 解锁检测请求`);
-console.log(`${getTimestamp()} 🌐 请求 URL: ${url}`);
-console.log(`${getTimestamp()} 📋 请求 Headers: ${JSON.stringify(headers)}`);
-console.log(`${getTimestamp()} 📦 请求数据: ${data}`);
+function randHex(len) {
+  let s = "";
+  for (let i = 0; i < len; i++) s += "0123456789abcdef"[Math.floor(Math.random() * 16)];
+  return s;
+}
 
-$httpClient.post({ url: url, headers: headers, body: data }, function (error, response, body) {
-    let result = {};
+function timestampRef() {
+  const d = new Date();
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  return "" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) +
+    pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+}
 
-    if (error) {
-        result.message = "ViuTV: 网络连接失败";
-        console.log(`${getTimestamp()} ❌ ViuTV 检测结果 - ${result.message}`);
-        console.log(`${getTimestamp()} 🔍 错误详情: ${error}`);
-    } else if (body) {
-        console.log(`${getTimestamp()} ✅ ViuTV 响应体获取成功`);
-        console.log(`${getTimestamp()} 📊 响应状态码: ${response.status}`);
-        console.log(`${getTimestamp()} 📄 响应头: ${JSON.stringify(response.headers)}`);
-        console.log(`${getTimestamp()} 📥 响应体: ${body}`);
-
-        let responseCode = JSON.parse(body).responseCode;
-        switch (responseCode) {
-            case 'GEO_CHECK_FAIL':
-                result.message = "ViuTV: 未解锁 ❌";
-                console.log(`${getTimestamp()} ❌ ViuTV 检测结果 - ${result.message}`);
-                console.log(`${getTimestamp()} 🔍 失败原因: 地理位置不符合要求`);
-                break;
-            case 'SUCCESS':
-                result.message = "ViuTV: 已解锁 ✅";
-                console.log(`${getTimestamp()} 🌍 ViuTV 检测结果 - ${result.message}`);
-                console.log(`${getTimestamp()} 🔍 成功原因: 地理位置符合要求`);
-                break;
-            default:
-                result.message = `ViuTV: 检测失败，错误代码: ${responseCode}`;
-                console.log(`${getTimestamp()} ❓ ViuTV 检测结果 - ${result.message}`);
-                console.log(`${getTimestamp()} 🔍 失败原因: 未知错误代码`);
-                break;
-        }
-    } else {
-        result.message = "ViuTV: 检测失败，无法获取响应";
-        console.log(`${getTimestamp()} ❌ ViuTV 检测结果 - ${result.message}`);
-        console.log(`${getTimestamp()} 🔍 响应体为空`);
-    }
-    
-    $done({ response: { status: 200, body: JSON.stringify(result), headers: { "Content-Type": "application/json" } } });
+const body = JSON.stringify({
+  callerReferenceNo: timestampRef(),
+  contentId: "099",
+  contentType: "Channel",
+  channelno: "099",
+  mode: "prod",
+  deviceId: randHex(20), // 原脚本为写死 20 位 hex，改运行时随机，避免共用同一设备标识
+  deviceType: "ANDROID_WEB"
 });
+
+$httpClient.post(
+  {
+    url: "https://api.viu.now.com/p8/3/getLiveURL",
+    headers: {
+      "Content-Type": "application/json",
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    },
+    body: body,
+    timeout: 8000
+  },
+  function (err, resp, data) {
+    if (err) return finish("error", "", "ViuTV: 网络连接失败");
+    if (!resp || resp.status !== 200) {
+      return finish("error", "", "ViuTV: 检测异常 (HTTP " + (resp ? resp.status : "?") + ")");
+    }
+    let parsed = null;
+    try {
+      parsed = JSON.parse(data);
+    } catch (e) {
+      return finish("error", "", "ViuTV: 检测异常（响应解析失败）");
+    }
+    const code = parsed && parsed.responseCode;
+    if (code === "SUCCESS") finish("unlocked", "HK", "ViuTV: 已解锁 (地区: HK)");
+    else if (code === "GEO_CHECK_FAIL") finish("locked", "", "ViuTV: 未解锁（地理位置不符合要求）");
+    else finish("error", "", "ViuTV: 检测异常（错误代码: " + (code || "未知") + "）");
+  }
+);
