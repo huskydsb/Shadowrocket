@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,8 +37,8 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // iQIYI 国际版（iq.com）地区检测
-// 方法：GET iq.com 首页，优先从响应头（Set-Cookie/Location）提取 mod 地区参数，兜底从 body 提取
-// 判据：取到合法 mod 值（2~3 字母，NTW→TW）=unlocked+region；取不到=error（本项是地区测试，不做封锁判定）
+// 方法：GET iq.com 首页，优先从响应头（Set-Cookie/Location）提取 mod 地区参数，备用方案为从响应体提取
+// 判据：获取到合法 mod 值（2~3 字母，NTW→TW）=unlocked+region；无法获取=error（本项为地区测试，不作封锁判定）
 let finished = false;
 function finish(status, region, message) {
   if (finished) return;
@@ -60,7 +60,7 @@ function normalizeMod(value) {
   if (!value || !/^[A-Za-z]{2,3}$/.test(value)) return "";
   let code = value.toUpperCase();
   if (code === "NTW") code = "TW";
-  // region 只回两字母代码；三字母且非 NTW 的不回填，避免前端国旗渲染错位
+  // region 仅返回两字母代码；三字母且非 NTW 时不回填，避免前端国旗渲染错位
   return /^[A-Z]{2}$/.test(code) ? code : "";
 }
 
@@ -73,7 +73,7 @@ $httpClient.get(
     }
 
     let region = "";
-    // 1) 响应头优先（照 RRC 读响应头 mod；键大小写都试，值可能是数组）
+    // 1) 响应头优先（参照 RegionRestrictionCheck 读取响应头 mod；键名大小写均尝试，值可能是数组）
     const headers = resp.headers || {};
     const headerValues = [
       headers["Set-Cookie"], headers["set-cookie"],
@@ -86,7 +86,7 @@ $httpClient.get(
       const m = String(v).match(/mod=([A-Za-z]{2,3})/);
       if (m) region = normalizeMod(m[1]);
     }
-    // 2) body 兜底：只认 "mod":"xx" 或 ?mod=/&mod= 形式，不取裸 mod= 首匹配
+    // 2) 响应体备用：仅识别 "mod":"xx" 或 ?mod=/&mod= 形式，不取无前缀的 mod= 首个匹配
     if (!region) {
       const body = String(data || "");
       const m = body.match(/"mod"\s*:\s*"([A-Za-z]{2,3})"/) || body.match(/[?&]mod=([A-Za-z]{2,3})/);
@@ -94,7 +94,7 @@ $httpClient.get(
     }
 
     if (!region && /mod[=:"']+int/i.test(String(data || ""))) {
-      // mod=int 为国际版（2026-12 实测 US 出口），可正常访问但不对应具体国家
+      // mod=int 表示国际版（2026-12 实测 US 出口），可正常访问但不对应具体国家
       finish("unlocked", "", "iQIYI: 已解锁 (国际版)");
     } else if (region) {
       finish("unlocked", region, "iQIYI: 已解锁 (地区: " + region + ")");
