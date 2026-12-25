@@ -13,13 +13,13 @@
 # 获取名创优品 Cookie
 # ==========================
 
-名创优品_获取Cookie = type=http-request, pattern=^https:\/\/member-center\.miniso\.com\/userinfo\/userinfo\/GetUserInfoV3$, script-path=https://raw.githubusercontent.com/huskydsb/Loon/main/Script/mcypcookie.js, requires-body=false, enable={{{获取Cookie开关}}}, timeout=60
+名创优品_获取Cookie = type=http-request, pattern=^https:\/\/member-center\.miniso\.com\/userinfo\/userinfo\/GetUserInfoV3$, script-path=https://raw.githubusercontent.com/huskydsb/Shadowrocket/main/Scripts/mcypcookie.js, requires-body=false, enable={{{获取Cookie开关}}}, timeout=60
 
 # ==========================
 # 名创优品签到任务（主任务）
 # ==========================
 
-名创优品_签到 = type=cron, script-path=https://raw.githubusercontent.com/huskydsb/Loon/main/Script/miniso.js, cronexpr={{{签到任务时间}}}, timeout=120, enable={{{签到任务开关}}}
+名创优品_签到 = type=cron, script-path=https://raw.githubusercontent.com/huskydsb/Shadowrocket/main/Scripts/miniso.js, cronexpr={{{签到任务时间}}}, timeout=120, enable={{{签到任务开关}}}
 
 [MITM]
 hostname = %APPEND% member-center.miniso.com
