@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,8 +37,8 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // ViuTV 解锁检测
-// 方法：POST api.viu.now.com/p8/3/getLiveURL 取频道 099 直播地址（照原脚本/RRC），deviceId 运行时随机生成
-// 判据：responseCode SUCCESS=unlocked（region HK）；GEO_CHECK_FAIL=locked；其他/解析失败=error
+// 方法：POST api.viu.now.com/p8/3/getLiveURL 取频道 099 直播地址（参参照原脚本与 RegionRestrictionCheck），deviceId 于运行时随机生成
+// 判据：responseCode SUCCESS=unlocked（region HK）；GEO_CHECK_FAIL=locked；其他情况或解析失败时=error
 let finished = false;
 function finish(status, region, message) {
   if (finished) return;
@@ -71,7 +71,7 @@ const body = JSON.stringify({
   contentType: "Channel",
   channelno: "099",
   mode: "prod",
-  deviceId: randHex(20), // 原脚本为写死 20 位 hex，改运行时随机，避免共用同一设备标识
+  deviceId: randHex(20), // 原脚本为固定 20 位 hex，改运行时随机，避免共用同一设备标识
   deviceType: "ANDROID_WEB"
 });
 
