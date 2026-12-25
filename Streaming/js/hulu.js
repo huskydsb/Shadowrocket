@@ -36,64 +36,29 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
   };
 })();
 
-// Hulu (US) 解锁检测（移植自 RRC MediaUnlockTest_HuluUS）
-// 方法：POST auth.hulu.com 登录接口（运行时随机假账号），看返回的错误名。
-//       RRC 原版带写死 Cookie/CSRF/reCAPTCHA token 与固定账号，按规范不抄，改无 Cookie 版。
-// 判据：返回 "name":"LOGIN_FORBIDDEN" → unlocked（地区通过、仅登录被拒）；
-//       "GEO_BLOCKED" → locked；其他 name/无 name → error。
-
+// 方法：GET hulu.com 首页 locale 字段（auth 接口无 CSRF 已不可用）
+// 判据：locale=en-US 且无地区不可用文案 → unlocked(US)；不可用文案 → locked；其他 locale → partial
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
-
 let finished = false;
 function finish(status, region, message) {
   if (finished) return;
   finished = true;
-  $done({
-    response: {
-      status: 200,
-      headers: { "Content-Type": "application/json;charset=UTF-8" },
-      body: JSON.stringify({ status: status, region: region || "", message: message })
-    }
-  });
+  $done({ response: { status: 200, headers: { "Content-Type": "application/json;charset=UTF-8" },
+    body: JSON.stringify({ status: status, region: region || "", message: message }) } });
 }
-function headerOf(response, name) {
-  const h = (response && response.headers) || {};
-  return h[name] || h[name.toLowerCase()] || "";
-}
-
-const rand = Math.random().toString(36).slice(2, 12);
-const formBody = "user_email=" + encodeURIComponent("check_" + rand + "@example.com") +
-  "&password=" + encodeURIComponent("Check_" + rand + "!") +
-  "&scenario=web_password_login";
-
-$httpClient.post({
-  url: "https://auth.hulu.com/v4/web/password/authenticate",
-  timeout: 8000,
-  headers: {
-    "User-Agent": UA,
-    "Accept": "application/json",
-    "Accept-Language": "en-US,en;q=0.9",
-    "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
-    "Origin": "https://www.hulu.com",
-    "Referer": "https://www.hulu.com/welcome"
-  },
-  body: formBody
-}, function (err, response, data) {
-  if (err) return finish("error", "", "Hulu: 连接失败 (" + err + ")");
-  const code = response ? response.status : 0;
-  const body = data || "";
-  if (!body) return finish("error", "", "Hulu: 检测异常 (HTTP " + code + "，空响应)");
-
-  let name = "";
-  try {
-    const parsed = JSON.parse(body);
-    if (parsed && typeof parsed.name === "string") name = parsed.name;
-  } catch (e) {
-    const m = body.match(/"name"\s*:\s*"([^"]+)"/);
-    if (m) name = m[1];
+$httpClient.get({
+  url: "https://www.hulu.com/",
+  timeout: 10000,
+  headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9" }
+}, function (err, resp, data) {
+  if (err) return finish("error", "", "Hulu: 网络连接失败");
+  if (!resp || resp.status !== 200) return finish("error", "", "Hulu: 检测异常 (HTTP " + (resp ? resp.status : "?") + ")");
+  const body = String(data || "");
+  if (/not available in your country|unavailable in your country|outside the United States/i.test(body)) {
+    return finish("locked", "", "Hulu: 未解锁（地区受限）");
   }
-
-  if (name === "LOGIN_FORBIDDEN") return finish("unlocked", "US", "Hulu: 已解锁 (地区: US)");
-  if (name === "GEO_BLOCKED") return finish("locked", "", "Hulu: 未解锁 (地区受限)");
-  return finish("error", "", "Hulu: 检测异常 (HTTP " + code + (name ? "，" + name : "，无判定字段") + ")");
+  const m = body.match(/"locale"\s*:\s*"([a-z]{2})-([A-Z]{2})"/);
+  if (m && m[2] === "US") return finish("unlocked", "US", "Hulu: 已解锁 (地区: US)");
+  if (m) return finish("partial", m[2], "Hulu: 服务可达，地区判定为 " + m[2] + "，结果待确认");
+  return finish("error", "", "Hulu: 检测异常（未取到地区信息）");
 });
