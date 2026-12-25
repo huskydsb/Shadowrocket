@@ -1,86 +1,75 @@
-const url = "https://play.google.com/";
-const headers = {
-  "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
-  "accept-language": "en-US;q=0.9",
-  "priority": "u=0, i",
-  "sec-ch-ua": '"Chromium";v="131", "Not_A Brand";v="24", "Google Chrome";v="131"',
-  "sec-ch-ua-mobile": "?0",
-  "sec-ch-ua-platform": '"Windows"',
-  "sec-fetch-dest": "document",
-  "sec-fetch-mode": "navigate",
-  "sec-fetch-site": "none",
-  "sec-fetch-user": "?1",
-  "upgrade-insecure-requests": "1",
-  "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+var __steps = [], __t0 = Date.now();
+function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
+(function () {
+  function wrap(name, fn) {
+    return function (opts, cb) {
+      var url = (opts && opts.url) || String(opts);
+      __log(name + " " + url);
+      var t = Date.now();
+      return fn.call($httpClient, opts, function (err, resp, data) {
+        __log("→ " + (err ? "请求错误 " + err : "HTTP " + (resp && resp.status)) +
+          "，" + (Date.now() - t) + "ms" + (data ? "，响应 " + String(data).length + " 字节" : "，无响应体"));
+        cb(err, resp, data);
+      });
+    };
+  }
+  if ($httpClient.get) $httpClient.get = wrap("GET", $httpClient.get);
+  if ($httpClient.post) $httpClient.post = wrap("POST", $httpClient.post);
+  var _log = console.log;
+  console.log = function () {
+    var msg = Array.prototype.slice.call(arguments).join(" ");
+    __log(msg.slice(0, 300));
+    if (_log) _log.apply(console, arguments);
+  };
+  var _done = $done;
+  $done = function (arg) {
+    try {
+      if (arg && arg.response && arg.response.body) {
+        var o = JSON.parse(arg.response.body);
+        __log("判定 status=" + o.status + " region=" + (o.region || "-") + " message=" + String(o.message || "").replace(/\n/g, " / "));
+        o.steps = __steps;
+        arg.response.body = JSON.stringify(o);
+      }
+    } catch (e) {}
+    _done(arg);
+  };
+})();
+
+// Google Play Store 地区检测
+// 方法：GET play.google.com 首页，正则抓混淆类名 yVZQTb 的 div 文本（国家/地区名，照原脚本/RRC）
+// 判据：抓到地区文本=unlocked（文本进 message，region 留空）；抓不到/非 200/网络错误=error（Play 无地区封锁概念，不报 locked）
+let finished = false;
+function finish(status, region, message) {
+  if (finished) return;
+  finished = true;
+  $done({
+    response: {
+      status: 200,
+      headers: { "Content-Type": "application/json;charset=UTF-8" },
+      body: JSON.stringify({ status: status, region: region || "", message: message })
+    }
+  });
+}
+
+const HEADERS = {
+  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+  "Accept-Language": "en-US;q=0.9",
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 };
 
-function getCurrentTime() {
-  const now = new Date();
-  return now.toISOString().replace("T", " ").split(".")[0];
-}
-
-function log(status, message) {
-  const time = getCurrentTime();
-  const emoji = status === "success" ? "✅" : status === "error" ? "❌" : "⚠️";
-  console.log(`[${time}] ${emoji} ${message}`);
-}
-
-function detailedLog(message) {
-  const time = getCurrentTime();
-  console.log(`[${time}] 🔍 ${message}`);
-}
-
-detailedLog("开始检测 Google Play Store 可访问性...");
-
 $httpClient.get(
-  {
-    url: url,
-    headers: headers
-  },
-  (error, response, data) => {
-    if (error) {
-      log("error", "无法连接到 Google Play Store (网络连接失败)");
-      detailedLog("请求过程中发生错误，无法连接到服务器");
-
-      const result = {
-        message: "Google Play Store: ❌ Failed"
-      };
-      $done({ response: { status: 200, body: JSON.stringify(result) } });
-      return;
+  { url: "https://play.google.com/", headers: HEADERS, timeout: 8000 },
+  function (err, resp, data) {
+    if (err) return finish("error", "", "Google Play Store: 网络连接失败");
+    if (!resp || resp.status !== 200) {
+      return finish("error", "", "Google Play Store: 检测异常 (HTTP " + (resp ? resp.status : "?") + ")");
     }
-
-    detailedLog(`收到响应，状态码：${response.status}`);
-
-    if (response.status !== 200) {
-      log("error", `请求失败，状态码：${response.status}`);
-      detailedLog(`请求失败，状态码：${response.status}`);
-
-      const result = {
-        message: `Google Play Store: ❌ Failed - 状态码：${response.status}`
-      };
-      $done({ response: { status: 200, body: JSON.stringify(result) } });
-      return;
+    // 混淆类名 yVZQTb，Google 改版即失效，失效时报 error 而不是未解锁
+    const m = String(data || "").match(/<div class="yVZQTb">([^<]+)<\/div>/);
+    if (!m || !m[1].trim()) {
+      return finish("error", "", "Google Play Store: 检测异常（未提取到地区信息，页面结构可能已变化）");
     }
-
-    detailedLog("开始检查返回的内容");
-
-    const result = data.match(/<div class="yVZQTb">([^<]+)<\/div>/);
-    if (!result) {
-      log("error", "未能提取到有效数据");
-      detailedLog("未能提取到有效数据");
-
-      const resultMessage = {
-        message: "Google Play Store: ❌ Failed"
-      };
-      $done({ response: { status: 200, body: JSON.stringify(resultMessage) } });
-    } else {
-      detailedLog(`提取到的数据：${result[1]}`);
-      log("success", `Google Play Store: ✅ ${result[1]}`);
-
-      const resultMessage = {
-        message: `Google Play Store: ✅ ${result[1]}`
-      };
-      $done({ response: { status: 200, body: JSON.stringify(resultMessage) } });
-    }
+    finish("unlocked", "", "Google Play Store: 地区: " + m[1].trim());
   }
 );
