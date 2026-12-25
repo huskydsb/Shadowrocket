@@ -1,174 +1,107 @@
-async function WebTest_OpenAI() {
-    const log = (message) => {
-        console.log(`[${new Date().toLocaleString()}] ${message}`);
+// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+var __steps = [], __t0 = Date.now();
+function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
+(function () {
+  function wrap(name, fn) {
+    return function (opts, cb) {
+      var url = (opts && opts.url) || String(opts);
+      __log(name + " " + url);
+      var t = Date.now();
+      return fn.call($httpClient, opts, function (err, resp, data) {
+        __log("→ " + (err ? "请求错误 " + err : "HTTP " + (resp && resp.status)) +
+          "，" + (Date.now() - t) + "ms" + (data ? "，响应 " + String(data).length + " 字节" : "，无响应体"));
+        cb(err, resp, data);
+      });
     };
-
+  }
+  if ($httpClient.get) $httpClient.get = wrap("GET", $httpClient.get);
+  if ($httpClient.post) $httpClient.post = wrap("POST", $httpClient.post);
+  var _log = console.log;
+  console.log = function () {
+    var msg = Array.prototype.slice.call(arguments).join(" ");
+    __log(msg.slice(0, 300));
+    if (_log) _log.apply(console, arguments);
+  };
+  var _done = $done;
+  $done = function (arg) {
     try {
-        log("🚀 开始检测 ChatGPT 服务可用性...");
+      if (arg && arg.response && arg.response.body) {
+        var o = JSON.parse(arg.response.body);
+        __log("判定 status=" + o.status + " region=" + (o.region || "-") + " message=" + String(o.message || "").replace(/\n/g, " / "));
+        o.steps = __steps;
+        arg.response.body = JSON.stringify(o);
+      }
+    } catch (e) {}
+    _done(arg);
+  };
+})();
 
-        const cookieUrl = 'https://api.openai.com/compliance/cookie_requirements';
-        log(`🔍 正在发起第一个请求：检查 Cookie 要求...`);
-        log(`📄 请求 URL: ${cookieUrl}`);
-        log(`📄 请求头: ${JSON.stringify({
-            'authority': 'api.openai.com',
-            'accept': '*/*',
-            'accept-language': 'en-US,en;q=0.9',
-            'authorization': 'Bearer null',
-            'content-type': 'application/json',
-            'origin': 'https://platform.openai.com',
-            'referer': 'https://platform.openai.com/',
-            'sec-ch-ua': '',
-            'sec-ch-ua-mobile': '?0',
-            'sec-ch-ua-platform': '"Windows"',
-            'sec-fetch-dest': 'empty',
-            'sec-fetch-mode': 'cors',
-            'sec-fetch-site': 'same-site',
-            'user-agent': ''
-        }, null, 2)}`);
+// ChatGPT 可用性测试（Shadowrocket / Loon 通用语法）
+// 方法：串行两请求都发——api.openai.com 合规接口查国家限制，
+//       ios.chat.openai.com 查 VPN 限制。不带任何硬编码凭据。
+// 判据：unsupported_country→国家不支持；VPN 完整短语→App 受限；
+//       组合映射 unlocked/locked/partial；两请求都无明确响应→error。
 
-        $httpClient.get({
-            url: cookieUrl,
-            headers: {
-                'authority': 'api.openai.com',
-                'accept': '*/*',
-                'accept-language': 'en-US,en;q=0.9',
-                'authorization': 'Bearer null',
-                'content-type': 'application/json',
-                'origin': 'https://platform.openai.com',
-                'referer': 'https://platform.openai.com/',
-                'sec-ch-ua': '',
-                'sec-ch-ua-mobile': '?0',
-                'sec-ch-ua-platform': '"Windows"',
-                'sec-fetch-dest': 'empty',
-                'sec-fetch-mode': 'cors',
-                'sec-fetch-site': 'same-site',
-                'user-agent': ''
-            }
-        }, function (error, response, data) {
-            let result = {};
+const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-            if (error) {
-                result = {
-                    status: "failed",
-                    message: "网络连接失败"
-                };
-                log(`❌ 检测结果: ${JSON.stringify(result)}`);
-                log(`🔍 错误详情: ${error}`);
-                $done({ response: { status: 200, body: JSON.stringify(result), headers: { "Content-Type": "application/json" } } });
-                return;
-            }
-
-            log(`✅ ChatGPT: 已收到 Cookie 请求的响应。`);
-            log(`📄 响应状态码: ${response.status}`);
-            log(`📄 响应头: ${JSON.stringify(response.headers, null, 2)}`);
-            log(`📄 响应体内容: ${data}`);
-            const tmpresult1 = data.toLowerCase().includes('unsupported_country');
-            log(`🔍 是否包含 'unsupported_country': ${tmpresult1}`);
-
-            if (!tmpresult1) {
-                const vpnUrl = 'https://ios.chat.openai.com/';
-                log(`🔍 正在发起第二个请求：检查 VPN 限制...`);
-                log(`📄 请求 URL: ${vpnUrl}`);
-                log(`📄 请求头: ${JSON.stringify({
-                    'authority': 'ios.chat.openai.com',
-                    'accept': '*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
-                    'accept-language': 'en-US,en;q=0.9',
-                    'sec-ch-ua': '',
-                    'sec-ch-ua-mobile': '?0',
-                    'sec-ch-ua-platform': '"Windows"',
-                    'sec-fetch-dest': 'document',
-                    'sec-fetch-mode': 'navigate',
-                    'sec-fetch-site': 'none',
-                    'sec-fetch-user': '?1',
-                    'upgrade-insecure-requests': '1',
-                    'user-agent': ''
-                }, null, 2)}`);
-
-                $httpClient.get({
-                    url: vpnUrl,
-                    headers: {
-                        'authority': 'ios.chat.openai.com',
-                        'accept': '*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
-                        'accept-language': 'en-US,en;q=0.9',
-                        'sec-ch-ua': '',
-                        'sec-ch-ua-mobile': '?0',
-                        'sec-ch-ua-platform': '"Windows"',
-                        'sec-fetch-dest': 'document',
-                        'sec-fetch-mode': 'navigate',
-                        'sec-fetch-site': 'none',
-                        'sec-fetch-user': '?1',
-                        'upgrade-insecure-requests': '1',
-                        'user-agent': ''
-                    }
-                }, function (error2, response2, data2) {
-                    if (error2) {
-                        result = {
-                            status: "failed",
-                            message: "网络连接失败"
-                        };
-                        log(`❌ 检测结果: ${JSON.stringify(result)}`);
-                        log(`🔍 错误详情: ${error2}`);
-                        $done({ response: { status: 200, body: JSON.stringify(result), headers: { "Content-Type": "application/json" } } });
-                        return;
-                    }
-
-                    log(`✅ ChatGPT: 已收到 VPN 请求的响应。`);
-                    log(`📄 响应状态码: ${response2.status}`);
-                    log(`📄 响应头: ${JSON.stringify(response2.headers, null, 2)}`);
-                    log(`📄 响应体内容: ${data2}`);
-                    const tmpresult2 = data2.toLowerCase().includes('vpn');
-                    log(`🔍 是否包含 'vpn': ${tmpresult2}`);
-
-                    if (!tmpresult1 && !tmpresult2) {
-                        result = {
-                            status: "success",
-                            message: "ChatGPT: 恭喜你，服务全部可用。"
-                        };
-                    } else if (tmpresult1 && tmpresult2) {
-                        result = {
-                            status: "failed",
-                            message: "ChatGPT: 对不起，服务因国家和 VPN 限制而不可用。"
-                        };
-                    } else if (!tmpresult1 && tmpresult2) {
-                        result = {
-                            status: "failed",
-                            message: "ChatGPT: 对不起，服务仅限使用网页浏览器（VPN 限制）。"
-                        };
-                    } else if (tmpresult1 && !tmpresult2) {
-                        result = {
-                            status: "failed",
-                            message: "ChatGPT: 对不起，服务仅限使用移动应用（国家限制）。"
-                        };
-                    } else {
-                        result = {
-                            status: "failed",
-                            message: "ChatGPT: 检测失败（未知错误）。"
-                        };
-                    }
-
-                    log(`🎉 检测结果: ${JSON.stringify(result)}`);
-                    $done({ response: { status: 200, body: JSON.stringify(result), headers: { "Content-Type": "application/json" } } });
-                });
-            } else {
-                result = {
-                    status: "failed",
-                    message: "ChatGPT: 对不起，该服务在您的国家不可用。"
-                };
-                log(`❌ 检测结果: ${JSON.stringify(result)}`);
-                $done({ response: { status: 200, body: JSON.stringify(result), headers: { "Content-Type": "application/json" } } });
-            }
-        });
-
-    } catch (error) {
-        const errorMsg = `ChatGPT: 检测失败（错误: ${error.message}）`;
-        let result = {
-            status: "failed",
-            message: errorMsg
-        };
-        log(`❌ 检测结果: ${JSON.stringify(result)}`);
-        log(`🔍 错误详情: ${error}`);
-        $done({ response: { status: 200, body: JSON.stringify(result), headers: { "Content-Type": "application/json" } } });
-    }
+let finished = false;
+function done(status, region, message) {
+  if (finished) return;
+  finished = true;
+  $done({
+    response: {
+      status: 200,
+      headers: { "Content-Type": "application/json;charset=UTF-8" },
+      body: JSON.stringify({ status: status, region: region || "", message: message }),
+    },
+  });
 }
 
-WebTest_OpenAI();
+// 有明确响应：无网络错、状态码为 200/401/403 且 body 非空
+function hasResponse(err, response, data) {
+  return !err && !!response && [200, 401, 403].indexOf(response.status) !== -1 && !!data;
+}
+
+$httpClient.get(
+  {
+    url: "https://api.openai.com/compliance/cookie_requirements",
+    timeout: 8000,
+    headers: {
+      "User-Agent": UA,
+      "Accept-Language": "en-US,en;q=0.9",
+      Accept: "*/*",
+      Origin: "https://platform.openai.com",
+      Referer: "https://platform.openai.com/",
+    },
+  },
+  (err1, response1, data1) => {
+    const countryBlocked = !!data1 && String(data1).toLowerCase().indexOf("unsupported_country") !== -1;
+    const ok1 = hasResponse(err1, response1, data1);
+
+    $httpClient.get(
+      {
+        url: "https://ios.chat.openai.com/",
+        timeout: 8000,
+        headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9" },
+      },
+      (err2, response2, data2) => {
+        const vpnBlocked = !!data2 && /using a VPN|VPN[^<]{0,40}not supported|turn off your VPN/i.test(String(data2));
+        const ok2 = hasResponse(err2, response2, data2);
+
+        if (countryBlocked && vpnBlocked) {
+          return done("locked", "", "ChatGPT: 不可用（国家限制 + VPN 限制）");
+        }
+        if (countryBlocked) {
+          return done("locked", "", "ChatGPT: 不可用（该国家/地区未支持）");
+        }
+        if (vpnBlocked) {
+          return done("partial", "", "ChatGPT: 网页可用，App 受 VPN 限制");
+        }
+        if (ok1 || ok2) {
+          return done("unlocked", "", "ChatGPT: 网页与 App 均可用");
+        }
+        return done("error", "", "ChatGPT: 检测失败（无明确响应）");
+      }
+    );
+  }
+);
