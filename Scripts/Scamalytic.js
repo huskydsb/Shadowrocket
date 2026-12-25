@@ -1,191 +1,140 @@
-// 获取环境参数
-var inputParams = $environment.params || {}; // 确保 params 存在
-var nodeName = inputParams.node || "N/A"; // 获取节点名称
-
-// 通用错误处理函数
-function handleError(message, error = null) {
-    console.error(message, error || "");
-    $done();
-}
-
-// 设置User-Agent等请求头
-const headers = {
-    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1",
-    "Upgrade-Insecure-Requests": "1",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "zh-CN,zh-Hans;q=0.9",
-    "Accept-Encoding": "gzip, deflate",
-    "Connection": "keep-alive"
-};
-
-// 第一步：获取外部 IP 地址信息
-var ipApiParams = {
-    url: "http://ip-api.com/json/",
-    timeout: 5000, // 增加超时时间
-    headers: headers,
-    node: nodeName,
-};
-
-// 并行发起三个请求来提高访问速度
-function fetchIpInfo() {
-    let retryCount = 0;
-    const maxRetries = 3;
-
-    // 封装请求以便重试
-    function attemptFetch() {
-        return new Promise((resolve, reject) => {
-            $httpClient.get(ipApiParams, function (error, response, data) {
-                if (error || !data || data.trim() === "") {
-                    retryCount++;
-                    if (retryCount < maxRetries) {
-                        console.log(`获取IP信息失败，正在第${retryCount}次重试...`);
-                        resolve(attemptFetch()); // 递归调用重试
-                    } else {
-                        reject("获取IP信息失败，已重试3次。");
-                    }
-                } else {
-                    resolve(data);
-                }
-            });
-        });
+// Scamalytics 解锁检测（独立运行版）
+// 判定逻辑与流媒体解锁测试模块 Streaming/js/scamalytics.js 一致，结果以系统通知推送。
+// 适用于 cron 定时任务或手动运行；模块版请使用 Sgmodule/流媒体解锁测试.module。
+(function(){
+  var __origDone = $done;
+  $done = function(arg){
+    var msg = "";
+    try { msg = JSON.parse(arg.response.body).message || ""; } catch(e) {}
+    if (typeof $notification !== "undefined" && $notification.post) {
+      $notification.post("Scamalytics 检测结果", "", msg);
     }
+    __origDone({ title: "Scamalytics 检测结果", content: msg });
+  };
+})();
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
+var __steps = [], __t0 = Date.now();
+function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
+(function () {
+  function wrap(name, fn) {
+    return function (opts, cb) {
+      var url = (opts && opts.url) || String(opts);
+      __log(name + " " + url);
+      var t = Date.now();
+      return fn.call($httpClient, opts, function (err, resp, data) {
+        __log("→ " + (err ? "请求错误 " + err : "HTTP " + (resp && resp.status)) +
+          "，" + (Date.now() - t) + "ms" + (data ? "，响应 " + String(data).length + " 字节" : "，无响应体"));
+        cb(err, resp, data);
+      });
+    };
+  }
+  if ($httpClient.get) $httpClient.get = wrap("GET", $httpClient.get);
+  if ($httpClient.post) $httpClient.post = wrap("POST", $httpClient.post);
+  var _log = console.log;
+  console.log = function () {
+    var msg = Array.prototype.slice.call(arguments).join(" ");
+    __log(msg.slice(0, 300));
+    if (_log) _log.apply(console, arguments);
+  };
+  var _done = $done;
+  $done = function (arg) {
+    try {
+      if (arg && arg.response && arg.response.body) {
+        var o = JSON.parse(arg.response.body);
+        __log("判定 status=" + o.status + " region=" + (o.region || "-") + " message=" + String(o.message || "").replace(/\n/g, " / "));
+        o.steps = __steps;
+        arg.response.body = JSON.stringify(o);
+      }
+    } catch (e) {}
+    __finished = true;
+    _done(arg);
+  };
+  var __finished = false;
+  setTimeout(function () {
+    if (__finished) return;
+    __finished = true;
+    __log("判定 status=error 检测超时（20s 看门狗）");
+    _done({ response: { status: 200, headers: { "Content-Type": "application/json;charset=UTF-8" },
+      body: JSON.stringify({ status: "error", region: "", message: "检测超时（服务端响应过慢）", steps: __steps }) } });
+  }, 20000);
+})();
 
-    // 并行发起3次请求
-    Promise.all([attemptFetch(), attemptFetch(), attemptFetch()])
-        .then(results => {
-            const data = results[0]; // 只取第一个成功的请求结果
-            let ipInfo;
-            try {
-                ipInfo = JSON.parse(data);
-            } catch (e) {
-                return handleError("解析IP信息JSON时出错:", e);
-            }
+// Scamalytics IP 欺诈评分
+// 检测方法：ipwho.is 获取出口 IP、地理位置与 ISP → scamalytics.com/search 提取 <pre> 里的 score/risk
+// 判据：score 必须为数字判定为成功；risk low → unlocked、medium → partial、
+//       high/very high → locked；无法获取 score → error
+(function () {
+  var finished = false;
+  function finish(status, region, message) {
+    if (finished) return;
+    finished = true;
+    $done({
+      response: {
+        status: 200,
+        headers: { "Content-Type": "application/json;charset=UTF-8" },
+        body: JSON.stringify({ status: status, region: region || "", message: message })
+      }
+    });
+  }
+  var UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1";
 
-            if (ipInfo.status === "success") {
-                let ipValue = ipInfo.query; // 获取查询的 IP 地址
-                let city = ipInfo.city || "N/A";
-                let country = ipInfo.country || "N/A";
-                let isp = ipInfo.isp || "N/A";
-                let org = ipInfo.org || "N/A";
-                let as = ipInfo.as || "N/A";
+  $httpClient.get({
+    url: "https://ipwho.is/",
+    timeout: 8000,
+    headers: { "User-Agent": UA, "Accept": "application/json" }
+  }, function (err, response, data) {
+    if (err) return finish("error", "", "Scamalytics: 获取出口 IP 失败（网络）");
+    if (!response || response.status !== 200 || !data) {
+      return finish("error", "", "Scamalytics: 获取出口 IP 失败，状态码 " + (response ? response.status : "无响应"));
+    }
+    var info;
+    try { info = JSON.parse(data); } catch (e) {
+      return finish("error", "", "Scamalytics: 出口 IP 响应解析失败");
+    }
+    var ip = info && info.ip;
+    if (!ip || info.success === false) {
+      return finish("error", "", "Scamalytics: 未能获取出口 IP");
+    }
+    var region = (info.country_code || "").toUpperCase();
+    var city = info.city || "";
+    var country = info.country || region;
+    var isp = (info.connection && info.connection.isp) || "";
 
-                // 请求参数
-                var requestParams = {
-                    url: `https://scamalytics.com/search?ip=${ipValue}`,
-                    timeout: 5000, // 增加超时时间
-                    headers: headers,
-                    node: nodeName,
-                };
-
-                // 第二步：使用获取到的 IP 进行请求
-                $httpClient.get(requestParams, function (error, response, data) {
-                    if (error) {
-                        return handleError("获取Scamalytics IP详情时出错:", error);
-                    }
-
-                    if (!data || data.trim() === "") {
-                        return handleError("Scamalytics返回内容为空，请检查接口是否有效。");
-                    }
-
-                    // 使用正则表达式提取 <pre> 标签中的内容
-                    let preRegex = /<pre[^>]*>([\s\S]*?)<\/pre>/i;
-                    let preMatch = data.match(preRegex);
-                    let preContent = preMatch ? preMatch[1] : null;
-
-                    let score = "N/A";
-                    let risk = "N/A";
-                    if (preContent) {
-                        // 使用更健壮的正则表达式提取键值对
-                        const kvRegex = /"([^"]+)":\s*"([^"]*)"/g;
-                        const dataObj = {};
-                        let match;
-                        
-                        while ((match = kvRegex.exec(preContent)) !== null) {
-                            const key = match[1].trim().toLowerCase();
-                            const value = match[2].trim();
-                            dataObj[key] = value;
-                        }
-                        
-                        score = dataObj.score || "N/A";
-                        risk = dataObj.risk || "N/A";
-                    }
-
-                    // 控制台输出查询结果
-                    console.log("Scamalytics IP欺诈评分查询结果：");
-                    console.log(`IP地址: ${ipValue}`);
-                    console.log(`城市: ${city}`);
-                    console.log(`国家: ${country}`);
-                    console.log(`IP欺诈分数: ${score}`);
-                    console.log(`IP风险等级: ${risk}`);
-                    console.log(`ISP: ${isp}`);
-                    console.log(`组织: ${org}`);
-                    console.log(`ASN: ${as}`);
-
-                    // 确定风险等级的 emoji 和描述
-                    var riskemoji;
-                    var riskDescription;
-                    if (risk === "very high") {
-                        riskemoji = "🔴";
-                        riskDescription = "非常高风险";
-                    } else if (risk === "high") {
-                        riskemoji = "🟠";
-                        riskDescription = "高风险";
-                    } else if (risk === "medium") {
-                        riskemoji = "🟡";
-                        riskDescription = "中等风险";
-                    } else if (risk === "low") {
-                        riskemoji = "🟢";
-                        riskDescription = "低风险";
-                    } else {
-                        riskemoji = "⚪";
-                        riskDescription = "未知风险";
-                    }
-
-                    // 组织最终结果
-                    let scamInfo = {
-                        ip: ipValue,
-                        score: score,
-                        risk: risk,
-                        city: city,
-                        country: country,
-                        isp: isp,
-                        org: org,
-                        as: as,
-                    };
-
-                    // 创建结果 HTML
-                    var resultHtml = `
-                    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
-                    <br>------------------------------------------
-                    <span style="color: red;"><b>IP地址：</b></span><span style="color: red;">${scamInfo.ip}</span>
-                    <br><b>IP城市：</b>${scamInfo.city}
-                    <br><b>IP国家：</b>${scamInfo.country}
-                    <br><br>
-                    <br><b>IP欺诈分数：</b>       ${scamInfo.score}
-                    <br><b>IP风险等级：</b>${riskemoji} ${riskDescription}
-                    <br><br>
-                    <br><b>ISP：</b>${scamInfo.isp}
-                    <br><b>Org：</b>${scamInfo.org}
-                    <br><b>ASN：</b>${scamInfo.as}
-                    <br>------------------------------------------
-                    <br><font color="red"><b>当前节点：</b> ➟ ${nodeName}</font>
-                    </div>
-                    `;
-
-                    // 调用 $done 结束请求并返回结果
-                    $done({
-                        title: "Scamalytics IP欺诈评分查询",
-                        htmlMessage: resultHtml,
-                    });
-                });
-            } else {
-                return handleError("IP信息获取失败，请检查接口或网络状态。");
-            }
-        })
-        .catch(error => {
-            return handleError(error);
-        });
-}
-
-// 启动IP信息查询
-fetchIpInfo();
+    $httpClient.get({
+      url: "https://scamalytics.com/search?ip=" + encodeURIComponent(ip),
+      timeout: 8000,
+      headers: {
+        "User-Agent": UA,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9"
+      }
+    }, function (err2, response2, data2) {
+      if (err2) return finish("error", region, "Scamalytics: 查询失败（网络）\nIP: " + ip);
+      if (!response2 || response2.status !== 200 || !data2) {
+        return finish("error", region, "Scamalytics: 查询失败，状态码 " + (response2 ? response2.status : "无响应") + "\nIP: " + ip);
+      }
+      var pre = data2.match(/<pre[^>]*>([\s\S]*?)<\/pre>/i);
+      var scope = pre ? pre[1] : data2;
+      var sm = scope.match(/"?score"?\s*:\s*"?(\d+(?:\.\d+)?)"?/i);
+      var rm = scope.match(/"?risk"?\s*:\s*"?(very high|high|medium|low)"?/i);
+      if (!sm) {
+        return finish("error", region, "Scamalytics: 未能解析欺诈分数\nIP: " + ip);
+      }
+      var score = sm[1];
+      var risk = rm ? rm[1].toLowerCase() : "";
+      var riskText = { "low": "低风险", "medium": "中等风险", "high": "高风险", "very high": "非常高风险" }[risk] || "未知风险";
+      var status = risk === "low" ? "unlocked"
+        : risk === "medium" ? "partial"
+        : (risk === "high" || risk === "very high") ? "locked"
+        : "partial";
+      var lines = [
+        "IP: " + ip,
+        "地区: " + [country, city].filter(Boolean).join(" / "),
+        isp ? "ISP: " + isp : "",
+        "欺诈分数: " + score,
+        "风险等级: " + riskText + (risk ? " (" + risk + ")" : "")
+      ].filter(Boolean);
+      return finish(status, region, lines.join("\n"));
+    });
+  });
+})();
