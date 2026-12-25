@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -38,9 +38,9 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 
 // Prime Video 解锁检测
 // 方法：GET primevideo.com 首页，解析页面内嵌的服务受限标记与当前地区字段。
-// 判据："isServiceRestricted":true → locked；为 false 或字段缺失且有
-//       "currentTerritory":"XX" → unlocked+region；两者皆无 → error。
-//       （旧版只查字段名不查值，字段常驻为 false 时会反向误报，故改为查值。）
+// 判据："isServiceRestricted":true → locked；为 false，或字段缺失且存在
+//       "currentTerritory":"XX" → unlocked+region；两者均不存在 → error。
+//       （旧版仅检查字段名而不检查值，字段常驻为 false 时会反向误报，故改为检查字段值。）
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
 
