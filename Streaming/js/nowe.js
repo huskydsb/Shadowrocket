@@ -37,72 +37,28 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Now E 解锁检测
-// 方法：POST webtvapi.nowe.com/16/1/getVodURL 取写死 contentId 的点播地址（照原脚本/RRC），deviceId 运行时随机生成
-// 判据：两判据都读 OTTAPI_ResponseCode（原脚本 GEO 读错字段）：SUCCESS=unlocked（region HK）；GEO_CHECK_FAIL=locked；其他/解析失败=error
+// 方法：POST api.viu.now.com getLiveURL（与 ViuTV 同系接口，原 getVodURL 已 503）
+// 判据：responseCode SUCCESS=unlocked(HK)；GEO_CHECK_FAIL=locked；其他=error
 let finished = false;
 function finish(status, region, message) {
   if (finished) return;
   finished = true;
-  $done({
-    response: {
-      status: 200,
-      headers: { "Content-Type": "application/json;charset=UTF-8" },
-      body: JSON.stringify({ status: status, region: region || "", message: message })
-    }
-  });
+  $done({ response: { status: 200, headers: { "Content-Type": "application/json;charset=UTF-8" },
+    body: JSON.stringify({ status: status, region: region || "", message: message }) } });
 }
-
-function randHex(len) {
-  let s = "";
-  for (let i = 0; i < len; i++) s += "0123456789abcdef"[Math.floor(Math.random() * 16)];
-  return s;
-}
-
-const body = JSON.stringify({
-  contentId: "202310181863841", // 写死节目 ID，有下架风险
-  contentType: "Vod",
-  pin: "",
-  deviceName: "Browser",
-  // 原脚本为写死 w-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxx，改运行时随机同格式，避免共用同一设备标识
-  deviceId: "w-" + randHex(8) + "-" + randHex(4) + "-" + randHex(4) + "-" + randHex(4) + "-" + randHex(8),
-  deviceType: "WEB",
-  secureCookie: null,
-  callerReferenceNo: "W" + Date.now() + Math.floor(Math.random() * 1000),
-  profileId: null,
-  mupId: null,
-  // sessionId/trackId 保留原脚本写死值：随机化后服务端是否接受未经实测，实测通过后再改随机
-  trackId: "738296446.226.1737037103860.2",
-  sessionId: "c39f03e6-9e74-4d24-a82f-e0d0f328bb70"
+$httpClient.post({
+  url: "https://api.viu.now.com/p8/3/getLiveURL",
+  timeout: 8000,
+  headers: { "Content-Type": "application/json",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" },
+  body: JSON.stringify({ callerReferenceNo: String(Date.now()), contentId: "099", contentType: "Channel",
+    channelno: "099", mode: "prod", deviceId: "29b3cb117a635d5b56", deviceType: "ANDROID_WEB" })
+}, function (err, resp, data) {
+  if (err) return finish("error", "", "Now E: 网络连接失败");
+  if (!resp || resp.status !== 200) return finish("error", "", "Now E: 检测异常 (HTTP " + (resp ? resp.status : "?") + ")");
+  let code = "";
+  try { code = JSON.parse(data).responseCode || ""; } catch (e) {}
+  if (code === "SUCCESS") return finish("unlocked", "HK", "Now E: 已解锁 (地区: HK)");
+  if (code === "GEO_CHECK_FAIL") return finish("locked", "", "Now E: 未解锁（地理位置不符合要求）");
+  return finish("error", "", "Now E: 检测异常（错误代码: " + (code || "未知") + "）");
 });
-
-$httpClient.post(
-  {
-    url: "https://webtvapi.nowe.com/16/1/getVodURL",
-    headers: {
-      "Accept": "application/json, text/javascript, */*; q=0.01",
-      "Accept-Language": "zh-CN,zh;q=0.9,en-GB;q=0.8,en;q=0.7,en-US;q=0.6",
-      "Content-Type": "text/plain",
-      "Origin": "https://www.nowe.com",
-      "Referer": "https://www.nowe.com/",
-      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0"
-    },
-    body: body,
-    timeout: 8000
-  },
-  function (err, resp, data) {
-    if (err) return finish("error", "", "Now E: 网络连接失败");
-    if (!resp || resp.status !== 200) {
-      return finish("error", "", "Now E: 检测异常 (HTTP " + (resp ? resp.status : "?") + ")");
-    }
-    let parsed = null;
-    try {
-      parsed = JSON.parse(data);
-    } catch (e) {
-      return finish("error", "", "Now E: 检测异常（响应解析失败）");
-    }
-    const code = parsed && parsed.OTTAPI_ResponseCode;
-    if (code === "SUCCESS") finish("unlocked", "HK", "Now E: 已解锁 (地区: HK)");
-    else if (code === "GEO_CHECK_FAIL") finish("locked", "", "Now E: 未解锁（地理位置不符合要求）");
-    else finish("error", "", "Now E: 检测异常（错误代码: " + (code || "未知") + "）");
-  }
-);
