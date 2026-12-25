@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,7 +37,7 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Google Play Store 地区检测
-// 方法：GET play.google.com 首页，正则抓混淆类名 yVZQTb 的 div 文本（国家/地区名，照原脚本/RRC）
+// 方法：GET play.google.com 首页，以正则提取混淆类名 yVZQTb 的 div 文本（国家/地区名，参参照原脚本与 RegionRestrictionCheck）
 // 判据：抓到地区文本=unlocked（文本进 message，region 留空）；抓不到/非 200/网络错误=error（Play 无地区封锁概念，不报 locked）
 let finished = false;
 function finish(status, region, message) {
@@ -65,7 +65,7 @@ $httpClient.get(
     if (!resp || resp.status !== 200) {
       return finish("error", "", "Google Play Store: 检测异常 (HTTP " + (resp ? resp.status : "?") + ")");
     }
-    // 混淆类名 yVZQTb，Google 改版即失效，失效时报 error 而不是未解锁
+    // 混淆类名 yVZQTb，Google 改版后失效，失效时返回 error 而非未解锁
     const m = String(data || "").match(/<div class="yVZQTb">([^<]+)<\/div>/);
     if (!m || !m[1].trim()) {
       return finish("error", "", "Google Play Store: 检测异常（未提取到地区信息，页面结构可能已变化）");
