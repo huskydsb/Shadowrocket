@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,8 +37,8 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Coupang Play 解锁测试（移植自 RegionRestrictionCheck MediaUnlockTest_CoupangPlay）
-// 检测方法：GET www.coupangplay.com/，RRC 看最终跳转 URL 是否含 not-available；
-//           小火箭 $httpClient 拿不到最终 URL，改为查 Location 头与响应体中的 not-available 标记
+// 检测方法：GET www.coupangplay.com/，RRC 检查最终跳转 URL 是否含 not-available；
+//           Shadowrocket 的 $httpClient 无法获取最终 URL，改为查 Location 头与响应体中的 not-available 标记
 // 判据：含 not-available 或 403 → locked；200 且无标记 → unlocked (KR)；其他 → error
 (function () {
   var finished = false;
