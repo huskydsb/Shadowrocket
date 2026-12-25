@@ -36,63 +36,26 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
   };
 })();
 
-// LINE TV (TW) 解锁测试
-// 检测方法：三步——首页找 main js → 下载提取 appId → 调节目 API 取 countryCode
-// 判据：countryCode=228（台湾）→ unlocked；取不到任一步 → error；其他值 → locked
-(function () {
-  var finished = false;
-  function finish(status, region, message) {
-    if (finished) return;
-    finished = true;
-    $done({
-      response: {
-        status: 200,
-        headers: { "Content-Type": "application/json;charset=UTF-8" },
-        body: JSON.stringify({ status: status, region: region || "", message: message })
-      }
-    });
-  }
-  var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
-
-  function get(url, headers, cb) {
-    $httpClient.get({ url: url, timeout: 8000, headers: headers }, function (err, response, data) {
-      if (err) return cb("网络连接失败");
-      if (!response || response.status !== 200 || !data) {
-        return cb("请求失败，状态码 " + (response ? response.status : "无响应"));
-      }
-      cb(null, data);
-    });
-  }
-
-  // 第一步：首页找 main js（正则按 RRC 放宽，不再要求 -prod 后缀）
-  get("https://www.linetv.tw/", { "User-Agent": UA }, function (err, body) {
-    if (err) return finish("error", "", "LINE TV: " + err + "（首页）");
-    var m = body.match(/src="([^"]*\/main-[a-z0-9]{8}[^"]*\.js)"/) ||
-            body.match(/(\/main-[a-z0-9]{8}[^"']*\.js)/);
-    if (!m) return finish("error", "", "LINE TV: 未找到 main.js 链接");
-    var mainJsUrl = m[1];
-    if (mainJsUrl.indexOf("//") === 0) mainJsUrl = "https:" + mainJsUrl;
-    else if (mainJsUrl.charAt(0) === "/") mainJsUrl = "https://www.linetv.tw" + mainJsUrl;
-
-    // 第二步：下载 main js 提取 appId
-    get(mainJsUrl, { "User-Agent": UA, "Referer": "https://www.linetv.tw/" }, function (err2, jsBody) {
-      if (err2) return finish("error", "", "LINE TV: " + err2 + "（main.js）");
-      var am = jsBody.match(/appId:"([^"]+)"/);
-      if (!am) return finish("error", "", "LINE TV: 未找到 appId");
-      var appId = am[1];
-
-      // 第三步：节目 API 取 countryCode（228=台湾）
-      var apiUrl = "https://www.linetv.tw/api/part/11829/eps/1/part?appId=" +
-        encodeURIComponent(appId) + "&productType=FAST&version=10.38.0";
-      get(apiUrl, { "User-Agent": UA, "Referer": "https://www.linetv.tw/" }, function (err3, apiBody) {
-        if (err3) return finish("error", "", "LINE TV: " + err3 + "（API）");
-        var cm = apiBody.match(/"countryCode"\s*:\s*(\d+)/);
-        if (!cm) return finish("error", "", "LINE TV: 未能解析 countryCode");
-        if (cm[1] === "228") {
-          return finish("unlocked", "TW", "LINE TV: 已解锁 (地区: TW)");
-        }
-        return finish("locked", "", "LINE TV: 未解锁 (countryCode: " + cm[1] + "，仅台湾可用)");
-      });
-    });
-  });
-})();
+// 方法：GET linetv.tw/api/geo 返回出口国家（原 part API 已下架 404）
+// 判据：country=TW → unlocked；其他国家 → locked 并显示判定地区
+let finished = false;
+function finish(status, region, message) {
+  if (finished) return;
+  finished = true;
+  $done({ response: { status: 200, headers: { "Content-Type": "application/json;charset=UTF-8" },
+    body: JSON.stringify({ status: status, region: region || "", message: message }) } });
+}
+$httpClient.get({
+  url: "https://www.linetv.tw/api/geo",
+  timeout: 8000,
+  headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Referer": "https://www.linetv.tw/" }
+}, function (err, resp, data) {
+  if (err) return finish("error", "", "LINE TV: 网络连接失败");
+  if (!resp || resp.status !== 200) return finish("error", "", "LINE TV: 检测异常 (HTTP " + (resp ? resp.status : "?") + ")");
+  let country = "";
+  try { country = String(JSON.parse(data).country || "").toUpperCase(); } catch (e) {}
+  if (!country) return finish("error", "", "LINE TV: 检测异常（未取到地区信息）");
+  if (country === "TW") return finish("unlocked", "TW", "LINE TV: 已解锁 (地区: TW)");
+  return finish("locked", country, "LINE TV: 未解锁 (地区: " + country + "，仅台湾可用)");
+});
