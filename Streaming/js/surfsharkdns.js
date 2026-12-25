@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,8 +37,8 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Surfshark DNS 出口测试
-// 检测方法：随机 uuid 子域请求 ipv4.surfsharkdns.com，返回实际递归 DNS 服务器列表
-// 判据：有记录 → unlocked，逐行列出全部记录；无记录/失败 → error
+// 检测方法：以随机 UUID 子域请求 ipv4.surfsharkdns.com，返回实际递归 DNS 服务器列表
+// 判据：存在记录时判定为 unlocked 并逐行列出全部记录；无记录或请求失败时 → error
 (function () {
   var finished = false;
   function finish(status, region, message) {
