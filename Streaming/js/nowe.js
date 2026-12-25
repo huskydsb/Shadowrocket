@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,7 +37,7 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Now E 解锁检测
-// 方法：POST api.viu.now.com getLiveURL（与 ViuTV 同系接口，原 getVodURL 已 503）
+// 方法：POST api.viu.now.com getLiveURL（与 ViuTV 相同的接口，原 getVodURL 接口已返回 503）
 // 判据：responseCode SUCCESS=unlocked(HK)；GEO_CHECK_FAIL=locked；其他=error
 let finished = false;
 function finish(status, region, message) {
