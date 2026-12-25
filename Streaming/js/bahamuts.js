@@ -1,73 +1,115 @@
-let url = "https://ani.gamer.com.tw/ajax/getdeviceid.php";
-let headers = {
-    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 14_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 TikTok/21.3.0"
-};
+// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+var __steps = [], __t0 = Date.now();
+function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
+(function () {
+  function wrap(name, fn) {
+    return function (opts, cb) {
+      var url = (opts && opts.url) || String(opts);
+      __log(name + " " + url);
+      var t = Date.now();
+      return fn.call($httpClient, opts, function (err, resp, data) {
+        __log("→ " + (err ? "请求错误 " + err : "HTTP " + (resp && resp.status)) +
+          "，" + (Date.now() - t) + "ms" + (data ? "，响应 " + String(data).length + " 字节" : "，无响应体"));
+        cb(err, resp, data);
+      });
+    };
+  }
+  if ($httpClient.get) $httpClient.get = wrap("GET", $httpClient.get);
+  if ($httpClient.post) $httpClient.post = wrap("POST", $httpClient.post);
+  var _log = console.log;
+  console.log = function () {
+    var msg = Array.prototype.slice.call(arguments).join(" ");
+    __log(msg.slice(0, 300));
+    if (_log) _log.apply(console, arguments);
+  };
+  var _done = $done;
+  $done = function (arg) {
+    try {
+      if (arg && arg.response && arg.response.body) {
+        var o = JSON.parse(arg.response.body);
+        __log("判定 status=" + o.status + " region=" + (o.region || "-") + " message=" + String(o.message || "").replace(/\n/g, " / "));
+        o.steps = __steps;
+        arg.response.body = JSON.stringify(o);
+      }
+    } catch (e) {}
+    _done(arg);
+  };
+})();
 
-console.log(`[${new Date().toLocaleString()}] 🚀 正在发起请求获取设备ID...`);
-$httpClient.get({ url: url, headers: headers }, function (error, response, body) {
-    let result = {};
-
-    if (error) {
-        result.message = "Bahamut Anime: 网络连接失败";
-        console.log(`[${new Date().toLocaleString()}] ❌ 请求失败: ${result.message}`);
-        $done({ response: { status: 200, body: JSON.stringify(result), headers: { "Content-Type": "application/json" } } });
-    } else if (body) {
-        console.log(`[${new Date().toLocaleString()}] 🔍 响应体获取成功，正在提取设备ID...`);
-
-        let tempdeviceid = body.match(/"deviceid"\s*:\s*"([^"]+)"/);
-        if (!tempdeviceid) {
-            result.message = "Bahamut Anime: 无法提取设备ID";
-            console.log(`[${new Date().toLocaleString()}] ❌ 提取设备ID失败: ${result.message}`);
-            $done({ response: { status: 200, body: JSON.stringify(result), headers: { "Content-Type": "application/json" } } });
-            return;
-        }
-
-        console.log(`[${new Date().toLocaleString()}] ✅ 设备ID提取成功，设备ID：${tempdeviceid[1]}`);
-
-        let sn = '37783';
-        let tokenUrl = `https://ani.gamer.com.tw/ajax/token.php?adID=89422&sn=${sn}&device=${tempdeviceid[1]}`;
-
-        console.log(`[${new Date().toLocaleString()}] 🚀 正在请求获取令牌...`);
-        $httpClient.get({ url: tokenUrl, headers: headers }, function (tokenError, tokenResponse, tokenBody) {
-            let tokenResult = {};
-
-            if (tokenError || !tokenBody) {
-                tokenResult.message = "Bahamut Anime: 无法获取令牌";
-                console.log(`[${new Date().toLocaleString()}] ❌ 获取令牌失败: ${tokenResult.message}`);
-                $done({ response: { status: 200, body: JSON.stringify(tokenResult), headers: { "Content-Type": "application/json" } } });
-                return;
-            }
-
-            console.log(`[${new Date().toLocaleString()}] ✅ 令牌获取成功，正在发起区域请求...`);
-
-            let regionRequestUrl = 'https://ani.gamer.com.tw/';
-            $httpClient.get({ url: regionRequestUrl, headers: headers }, function (regionError, regionResponse, regionBody) {
-                let regionResult = {};
-
-                if (regionError || !regionBody) {
-                    regionResult.message = "Bahamut Anime: 无法获取区域信息";
-                    console.log(`[${new Date().toLocaleString()}] ❌ 获取区域信息失败: ${regionResult.message}`);
-                    $done({ response: { status: 200, body: JSON.stringify(regionResult), headers: { "Content-Type": "application/json" } } });
-                    return;
-                }
-
-                console.log(`[${new Date().toLocaleString()}] 🔍 区域信息获取成功，正在提取区域数据...`);
-
-                let region = regionBody.match(/data-geo="([^"]+)"/);
-                if (region) {
-                    result.message = `Bahamut Anime: 解锁 ✅ (地区: ${region[1]})`;
-                    console.log(`[${new Date().toLocaleString()}] 🎉 Bahamut Anime 检测结果 - ${result.message}`);
-                    $done({ response: { status: 200, body: JSON.stringify(result), headers: { "Content-Type": "application/json" } } });
-                } else {
-                    result.message = "Bahamut Anime: 未解锁 ❌";
-                    console.log(`[${new Date().toLocaleString()}] ❌ Bahamut Anime 检测结果 - ${result.message}`);
-                    $done({ response: { status: 200, body: JSON.stringify(result), headers: { "Content-Type": "application/json" } } });
-                }
-            });
-        });
-    } else {
-        result.message = "Bahamut Anime: 检测失败，无法获取响应";
-        console.log(`[${new Date().toLocaleString()}] ❌ 请求失败: ${result.message}`);
-        $done({ response: { status: 200, body: JSON.stringify(result), headers: { "Content-Type": "application/json" } } });
+// Bahamut Anime（巴哈姆特动画疯）解锁检测
+// 方法：getdeviceid.php 取 deviceid → token.php 取播放令牌 → 首页取 data-geo 地区（照 RRC MediaUnlockTest_BahamutAnime）
+// 判据：token 响应含 animeSn 才算解锁（data-geo 只标注地区）；不含 animeSn 为未解锁；deviceid 取不到/网络错误为异常
+let finished = false;
+function finish(status, region, message) {
+  if (finished) return;
+  finished = true;
+  $done({
+    response: {
+      status: 200,
+      headers: { "Content-Type": "application/json;charset=UTF-8" },
+      body: JSON.stringify({ status: status, region: region || "", message: message })
     }
-});
+  });
+}
+
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const SN = "37783"; // 测试番剧 sn（写死，有下架风险，下架时需换 sn）
+
+// 从响应头提取 Set-Cookie 的 name=value 部分，拼成 Cookie 请求头手动转发
+function cookieFrom(headers) {
+  if (!headers) return "";
+  let raw = headers["Set-Cookie"] || headers["set-cookie"] || "";
+  if (Array.isArray(raw)) raw = raw.join("\n");
+  if (!raw) return "";
+  return raw
+    .split(/\n|,(?=\s*[^;,=\s]+=[^;,]*)/)
+    .map(function (part) { return part.split(";")[0].trim(); })
+    .filter(function (pair) { return pair.indexOf("=") > 0; })
+    .join("; ");
+}
+
+$httpClient.get(
+  { url: "https://ani.gamer.com.tw/ajax/getdeviceid.php", headers: { "User-Agent": UA }, timeout: 8000 },
+  function (err, resp, data) {
+    if (err) return finish("error", "", "Bahamut Anime: 网络连接失败");
+    if (!resp || resp.status !== 200) return finish("error", "", "Bahamut Anime: 获取设备 ID 失败 (HTTP " + (resp ? resp.status : "?") + ")");
+    const m = String(data || "").match(/"deviceid"\s*:\s*"([^"]+)"/);
+    if (!m) return finish("error", "", "Bahamut Anime: 无法提取设备 ID");
+    const deviceid = m[1];
+    const cookie1 = cookieFrom(resp.headers);
+
+    const tokenHeaders = { "User-Agent": UA };
+    if (cookie1) tokenHeaders["Cookie"] = cookie1;
+    $httpClient.get(
+      {
+        url: "https://ani.gamer.com.tw/ajax/token.php?adID=89422&sn=" + SN + "&device=" + encodeURIComponent(deviceid),
+        headers: tokenHeaders,
+        timeout: 8000
+      },
+      function (err2, resp2, data2) {
+        if (err2) return finish("error", "", "Bahamut Anime: 获取令牌失败（网络错误）");
+        if (!resp2 || resp2.status !== 200) return finish("error", "", "Bahamut Anime: 获取令牌失败 (HTTP " + (resp2 ? resp2.status : "?") + ")");
+        const hasAnimeSn = String(data2 || "").indexOf("animeSn") !== -1;
+        const cookie2 = cookieFrom(resp2.headers) || cookie1;
+
+        const homeHeaders = { "User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9" };
+        if (cookie2) homeHeaders["Cookie"] = cookie2;
+        $httpClient.get(
+          { url: "https://ani.gamer.com.tw/", headers: homeHeaders, timeout: 8000 },
+          function (err3, resp3, data3) {
+            let region = "";
+            if (!err3 && resp3 && resp3.status === 200) {
+              const gm = String(data3 || "").match(/data-geo="([^"]+)"/);
+              if (gm && /^[A-Za-z]{2}$/.test(gm[1])) region = gm[1].toUpperCase();
+            }
+            if (hasAnimeSn) {
+              finish("unlocked", region, "Bahamut Anime: 已解锁" + (region ? " (地区: " + region + ")" : ""));
+            } else {
+              finish("locked", region, "Bahamut Anime: 未解锁" + (region ? " (地区: " + region + ")" : ""));
+            }
+          }
+        );
+      }
+    );
+  }
+);
