@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,8 +37,8 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Bilibili 三区限定解锁检测（大陆 / 港澳台 / 台湾）
-// 方法：串行请求三部地区限定番剧的 pgc/player/web/playurl 接口（照 RRC 三个 Bilibili 函数）
-// 判据：响应 JSON 的 code：0=该区解锁，-10403=未解锁，其他/解析失败=异常；三区全解锁 unlocked、部分解锁 partial、全未解锁 locked、全异常 error
+// 方法：串行请求三部地区限定番剧的 pgc/player/web/playurl 接口（参照 RegionRestrictionCheck 三个 Bilibili 函数）
+// 判据：响应 JSON 的 code：0=该区解锁，-10403=未解锁，其他情况或解析失败时=异常；三区全解锁 unlocked、部分解锁 partial、全未解锁 locked、全异常 error
 let finished = false;
 function finish(status, region, message) {
   if (finished) return;
@@ -54,7 +54,7 @@ function finish(status, region, message) {
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-// 三部地区限定番剧 ep_id 写死（照原脚本/RRC），番剧下架时需更换
+// 三部地区限定番剧 ep_id 固定（参参照原脚本与 RegionRestrictionCheck），番剧下架时需更换
 const AREAS = [
   {
     name: "哔哩哔哩大陆限定",
