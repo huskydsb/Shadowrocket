@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,9 +37,9 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Wikipedia 可编辑测试
-// 检测方法：GET 中文维基沙盒编辑页（同 RRC WebTest_Wikipedia_Editable，加正向标记防空壳误报）
-// 判据：含 banned（大小写不敏感）→ locked；编辑框/沙盒标题在且无 banned → unlocked；
-//       两者都无 → error
+// 检测方法：GET 中文维基沙盒编辑页（与 RegionRestrictionCheck 的 WebTest_Wikipedia_Editable 相同，增加正向标记以防止空白页面误报）
+// 判据：含 banned（大小写不敏感）→ locked；存在编辑框或沙盒标题且无 banned → unlocked；
+//       两者均不存在 → error
 (function () {
   var finished = false;
   function finish(status, region, message) {
