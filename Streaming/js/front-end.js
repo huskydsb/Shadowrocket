@@ -353,8 +353,8 @@ const html = `<!DOCTYPE html>
     {name:"myTV SUPER", endpoint:"mytvsuper", logo:"https://www.google.com/s2/favicons?domain=mytvsuper.com&sz=128"},
     {name:"Coupang", endpoint:"coupangplay", logo:"https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/87/f1/fd/87f1fd49-402e-27e9-b2fa-c016333b9b3b/AppIcon-0-0-1x_U007epad-0-0-0-1-0-0-85-220.png/512x512bb.jpg"},
     {name:"Wavve", endpoint:"wavve", logo:"https://www.google.com/s2/favicons?domain=wavve.com&sz=128"},
-    {name:"IP 地址",        endpoint:"ip",            logo:"https://raw.githubusercontent.com/huskydsb/Shadowrocket/main/Streaming/icon/ip.png"},
-    {name:"DNS 解析",       endpoint:"dns",           logo:"https://raw.githubusercontent.com/huskydsb/Shadowrocket/main/Streaming/icon/dns.png"}
+    {name:"IP 地址",        endpoint:"ip",            logo:"https://cdn.jsdelivr.net/gh/huskydsb/Shadowrocket@main/Streaming/icon/ip.png"},
+    {name:"DNS 解析",       endpoint:"dns",           logo:"https://cdn.jsdelivr.net/gh/huskydsb/Shadowrocket@main/Streaming/icon/dns.png"}
   ];
 
   var STATUS_LABEL = {unlocked:"已解锁", locked:"未解锁", partial:"部分可用", error:"异常", testing:"测试中", queued:"排队中", untested:"未测试"};
