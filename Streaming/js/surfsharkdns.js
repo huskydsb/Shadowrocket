@@ -1,97 +1,99 @@
-function guid() {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
-    var r = Math.random() * 16 | 0,
-      v = c === 'x' ? r : (r & 0x3 | 0x8);
+// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+var __steps = [], __t0 = Date.now();
+function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
+(function () {
+  function wrap(name, fn) {
+    return function (opts, cb) {
+      var url = (opts && opts.url) || String(opts);
+      __log(name + " " + url);
+      var t = Date.now();
+      return fn.call($httpClient, opts, function (err, resp, data) {
+        __log("→ " + (err ? "请求错误 " + err : "HTTP " + (resp && resp.status)) +
+          "，" + (Date.now() - t) + "ms" + (data ? "，响应 " + String(data).length + " 字节" : "，无响应体"));
+        cb(err, resp, data);
+      });
+    };
+  }
+  if ($httpClient.get) $httpClient.get = wrap("GET", $httpClient.get);
+  if ($httpClient.post) $httpClient.post = wrap("POST", $httpClient.post);
+  var _log = console.log;
+  console.log = function () {
+    var msg = Array.prototype.slice.call(arguments).join(" ");
+    __log(msg.slice(0, 300));
+    if (_log) _log.apply(console, arguments);
+  };
+  var _done = $done;
+  $done = function (arg) {
+    try {
+      if (arg && arg.response && arg.response.body) {
+        var o = JSON.parse(arg.response.body);
+        __log("判定 status=" + o.status + " region=" + (o.region || "-") + " message=" + String(o.message || "").replace(/\n/g, " / "));
+        o.steps = __steps;
+        arg.response.body = JSON.stringify(o);
+      }
+    } catch (e) {}
+    _done(arg);
+  };
+})();
+
+// Surfshark DNS 出口测试
+// 检测方法：随机 uuid 子域请求 ipv4.surfsharkdns.com，返回实际递归 DNS 服务器列表
+// 判据：有记录 → unlocked，逐行列出全部记录；无记录/失败 → error
+(function () {
+  var finished = false;
+  function finish(status, region, message) {
+    if (finished) return;
+    finished = true;
+    $done({
+      response: {
+        status: 200,
+        headers: { "Content-Type": "application/json;charset=UTF-8" },
+        body: JSON.stringify({ status: status, region: region || "", message: message })
+      }
+    });
+  }
+
+  var uuid = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+    var r = (Math.random() * 16) | 0;
+    var v = c === "x" ? r : (r & 0x3) | 0x8;
     return v.toString(16);
   });
-}
 
-function getTime() {
-  const now = new Date();
-  return `[${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}]`;
-}
-
-function getDNSInfo() {
-  var uuid = guid();
-  var url = `https://${uuid}.ipv4.surfsharkdns.com`;
-
-  console.log(`${getTime()} 🚀 发起 DNS 查询请求：${url}`);
-
-  var headers = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.36',
-    'Accept-Language': 'en-US,en;q=0.9,zh-CN;q=0.8,zh;q=0.7',
-    'Accept-Encoding': 'gzip, deflate, br',
-    'Connection': 'keep-alive'
-  };
-
-  $httpClient.get({ url: url, headers: headers }, function(error, response, body) {
-    if (error) {
-      console.log(`${getTime()} ❌ DNS 请求失败，错误：${error}`);
-      $done({ response: { status: 500, body: "请求失败" } });
-      return;
+  $httpClient.get({
+    url: "https://" + uuid + ".ipv4.surfsharkdns.com",
+    timeout: 8000,
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+      "Accept-Language": "en-US,en;q=0.9"
     }
-
-    try {
-      var data = JSON.parse(body);
-      var localDNSInfo = {};
-      var foreignDNSInfo = {};
-
-      Object.values(data).forEach((item) => {
-        if (item.CountryCode === "CN") {
-          localDNSInfo = {
-            dnsOperator: item.ISP || '获取失败',
-            dnsProvince: item.City || '获取失败',
-            dnsCountry: item.CountryCode || '获取失败',
-            ldns: item.IP || '获取失败'
-          };
-        } else {
-          foreignDNSInfo = {
-            foreignDnsOperator: item.ISP || '获取失败',
-            foreignDnsCountry: item.CountryCode || '获取失败',
-            foreignDnsCity: item.City || '获取失败',
-            foreignDnsIp: item.IP || '获取失败'
-          };
-        }
-      });
-
-      console.log(`${getTime()} 🌐 国内 DNS 运营商：${localDNSInfo.dnsOperator}`);
-      console.log(`${getTime()} 🏙 国内 DNS 省份：${localDNSInfo.dnsProvince}`);
-      console.log(`${getTime()} 🌍 国内 DNS 国家：${localDNSInfo.dnsCountry}`);
-      console.log(`${getTime()} 🖥 国内 Local DNS：${localDNSInfo.ldns}`);
-      console.log(`${getTime()} 🌐 国外 DNS 运营商：${foreignDNSInfo.foreignDnsOperator}`);
-      console.log(`${getTime()} 🌍 国外 DNS 国家：${foreignDNSInfo.foreignDnsCountry}`);
-      console.log(`${getTime()} 🏙 国外 DNS 城市：${foreignDNSInfo.foreignDnsCity}`);
-      console.log(`${getTime()} 🖥 国外 Local DNS：${foreignDNSInfo.foreignDnsIp}`);
-
-      const result = {
-        message: `surfsharkdns:
-          <br>
-          <br>国内 DNS:
-          <br>DNS 所属运营商: ${localDNSInfo.dnsOperator}
-          <br>DNS 所属国家: ${localDNSInfo.dnsCountry}
-          <br>DNS 所属城市: ${localDNSInfo.dnsProvince}
-          <br>Local DNS: ${localDNSInfo.ldns}
-          <br>
-          <br>国外 DNS:
-          <br>DNS 所属运营商: ${foreignDNSInfo.foreignDnsOperator}
-          <br>DNS 所属国家: ${foreignDNSInfo.foreignDnsCountry}
-          <br>DNS 所属城市: ${foreignDNSInfo.foreignDnsCity}
-          <br>Local DNS: ${foreignDNSInfo.foreignDnsIp}
-        `
-      };
-
-      $done({
-        response: {
-          status: 200,
-          body: JSON.stringify(result),
-          headers: { "Content-Type": "application/json" }
-        }
-      });
-    } catch (e) {
-      console.log(`${getTime()} ❌ 解析 DNS 响应失败：${e}`);
-      $done({ response: { status: 500, body: "解析响应失败" } });
+  }, function (err, response, data) {
+    if (err) return finish("error", "", "DNS: 请求失败（网络）");
+    if (!response || response.status !== 200 || !data) {
+      return finish("error", "", "DNS: 请求失败，状态码 " + (response ? response.status : "无响应"));
     }
+    var parsed;
+    try { parsed = JSON.parse(data); } catch (e) {
+      return finish("error", "", "DNS: 响应解析失败");
+    }
+    var items = [];
+    if (Array.isArray(parsed)) items = parsed;
+    else if (parsed && typeof parsed === "object") {
+      Object.keys(parsed).forEach(function (k) {
+        var v = parsed[k];
+        if (v && typeof v === "object") items.push(v);
+      });
+    }
+    items = items.filter(function (it) { return it && (it.IP || it.CountryCode); });
+    if (!items.length) return finish("error", "", "DNS: 未获取到 DNS 记录");
+
+    var lines = items.map(function (it) {
+      var parts = [it.IP || "未知 IP"];
+      var where = [it.CountryCode, it.City].filter(Boolean).join(" / ");
+      if (where) parts.push(where);
+      if (it.ISP) parts.push(it.ISP);
+      return parts.join(" · ");
+    });
+    var region = (items[0].CountryCode || "").toUpperCase();
+    return finish("unlocked", region, lines.join("\n"));
   });
-}
-
-getDNSInfo();
+})();
