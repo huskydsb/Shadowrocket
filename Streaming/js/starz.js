@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -36,8 +36,8 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
   };
 })();
 
-// 方法：GET starz.com/us/en/ 首页内嵌 Country 字段（geolocation 接口已 403）
-// 判据：Country=US → unlocked；其他 → locked；取不到 → error
+// 方法：GET starz.com/us/en/ 首页内嵌 Country 字段（原 geolocation 接口已返回 403）
+// 判据：Country=US → unlocked；其他 → locked；无法获取 → error
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
 let finished = false;
 function finish(status, region, message) {
