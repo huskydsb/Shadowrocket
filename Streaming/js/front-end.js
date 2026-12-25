@@ -254,6 +254,7 @@ const html = `<!DOCTYPE html>
     <a class="brand" href="https://t.me/ShadowrocketApp" target="_blank" rel="noopener">
       <img src="https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/icon/color/shadowrocket.png" alt="Shadowrocket">
       <span>
+        <span class="eyebrow">Streaming Unlock Check</span>
         <h1>常规流媒体服务解锁查询</h1>
       </span>
     </a>
