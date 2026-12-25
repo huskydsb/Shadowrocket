@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,7 +37,7 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // TikTok 解锁测试（Shadowrocket / Loon 通用语法）
-// 方法：请求 tiktok.com 首页，先判封锁、后判地区（RRC 无此项）。
+// 方法：请求 tiktok.com 首页，先判定封锁、后判定地区（RegionRestrictionCheck 无此项）。
 // 判据：403/451 或封锁文案→未解锁；region 在封锁名单→未解锁；
 //       有 region 且页面含正常内容标记→已解锁；只有 region→partial；
 //       都没有→error。
@@ -81,9 +81,9 @@ $httpClient.get(
       return done("locked", region, "TikTok: 未解锁（地区 " + region + "）");
     }
     const hasContent = /SIGI_STATE|itemStruct|__UNIVERSAL_DATA/.test(body);
-    // 先判可用：region + 正常内容标记 → 已解锁。
-    // 注："not available in your country" 是页面 JS 包里的 i18n 文案，可用区页面也含，
-    // 不能单独作封锁判据（2026-12 实测 US 可用区页面含此文案），只在无内容标记时参考。
+    // 先判定可用性：region + 正常内容标记 → 已解锁。
+    // 注："not available in your country" 是页面 JS 包中的 i18n 文案，可用地区页面亦包含，
+    // 不能单独作为封锁判据（2026-12 实测 US 可用地区页面包含此文案），仅在无内容标记时作为参考。
     if (region && hasContent) {
       return done("unlocked", region, "TikTok: 已解锁");
     }
