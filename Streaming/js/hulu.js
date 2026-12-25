@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -36,7 +36,7 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
   };
 })();
 
-// 方法：GET hulu.com 首页 locale 字段（auth 接口无 CSRF 已不可用）
+// 方法：GET hulu.com 首页 locale 字段（登录接口因缺少 CSRF 已不可用）
 // 判据：locale=en-US 且无地区不可用文案 → unlocked(US)；不可用文案 → locked；其他 locale → partial
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
 let finished = false;
