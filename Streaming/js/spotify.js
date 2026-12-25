@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,10 +37,10 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Spotify 解锁测试
-// 方法：GET spotify.com/premium/，站点按出口 IP 重定向到对应国家站（如 /us/premium/）
+// 方法：GET spotify.com/premium/，站点按出口 IP 重定向至对应国家站（如 /us/premium/）
 // 判据：页面含 Premium 价格 → unlocked，地区从页面国家字段/价格货币提取；
-//       含 not available 文案 → locked；取不到 → error
-// 注：原注册接口判据已失效（2026-12 实测 US 出口返回 status 320 + errors），弃用
+//       含 not available 文案 → locked；无法获取 → error
+// 注：原注册接口判据已失效（2026-12 实测 US 出口返回 status 320 及 errors），已弃用
 (function () {
   var finished = false;
   function done(status, region, message) {
