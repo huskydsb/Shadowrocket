@@ -1,95 +1,98 @@
-let url = "https://www.tiktok.com/";
-let headers = {
-    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 14_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 TikTok/21.3.0"
-};
+// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+var __steps = [], __t0 = Date.now();
+function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
+(function () {
+  function wrap(name, fn) {
+    return function (opts, cb) {
+      var url = (opts && opts.url) || String(opts);
+      __log(name + " " + url);
+      var t = Date.now();
+      return fn.call($httpClient, opts, function (err, resp, data) {
+        __log("→ " + (err ? "请求错误 " + err : "HTTP " + (resp && resp.status)) +
+          "，" + (Date.now() - t) + "ms" + (data ? "，响应 " + String(data).length + " 字节" : "，无响应体"));
+        cb(err, resp, data);
+      });
+    };
+  }
+  if ($httpClient.get) $httpClient.get = wrap("GET", $httpClient.get);
+  if ($httpClient.post) $httpClient.post = wrap("POST", $httpClient.post);
+  var _log = console.log;
+  console.log = function () {
+    var msg = Array.prototype.slice.call(arguments).join(" ");
+    __log(msg.slice(0, 300));
+    if (_log) _log.apply(console, arguments);
+  };
+  var _done = $done;
+  $done = function (arg) {
+    try {
+      if (arg && arg.response && arg.response.body) {
+        var o = JSON.parse(arg.response.body);
+        __log("判定 status=" + o.status + " region=" + (o.region || "-") + " message=" + String(o.message || "").replace(/\n/g, " / "));
+        o.steps = __steps;
+        arg.response.body = JSON.stringify(o);
+      }
+    } catch (e) {}
+    _done(arg);
+  };
+})();
 
-function getTimestamp() {
-    const now = new Date();
-    return `[${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}]`;
+// TikTok 解锁测试（Shadowrocket / Loon 通用语法）
+// 方法：请求 tiktok.com 首页，先判封锁、后判地区（RRC 无此项）。
+// 判据：403/451 或封锁文案→未解锁；region 在封锁名单→未解锁；
+//       有 region 且页面含正常内容标记→已解锁；只有 region→partial；
+//       都没有→error。
+
+const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const BLOCKED_REGIONS = ["CN"];
+
+let finished = false;
+function done(status, region, message) {
+  if (finished) return;
+  finished = true;
+  $done({
+    response: {
+      status: 200,
+      headers: { "Content-Type": "application/json;charset=UTF-8" },
+      body: JSON.stringify({ status: status, region: region || "", message: message }),
+    },
+  });
 }
 
-console.log(`${getTimestamp()} 🚀 开始发起 TikTok 解锁检测请求`);
-console.log(`${getTimestamp()} 🌐 请求 URL: ${url}`);
-console.log(`${getTimestamp()} 📋 请求 Headers: ${JSON.stringify(headers)}`);
-
-$httpClient.get({ url: url, headers: headers }, function (error, response, body) {
-    let result = {};
-
-    if (error) {
-        result.message = "TikTok:网络连接失败";
-        console.log(`${getTimestamp()} ❌ TikTok 检测结果 - ${result.message}`);
-        console.log(`${getTimestamp()} 🔍 错误详情: ${error}`);
-        $done({ 
-            response: { 
-                status: 200, 
-                body: JSON.stringify(result), 
-                headers: { "Content-Type": "application/json" } 
-            } 
-        });
-    } else if (body) {
-        console.log(`${getTimestamp()} ✅ TikTok 响应体获取成功`);
-        console.log(`${getTimestamp()} 📊 响应状态码: ${response.status}`);
-        console.log(`${getTimestamp()} 📄 响应头: ${JSON.stringify(response.headers)}`);
-
-        if (body.includes('region')) {
-            let region = body.match(/"region":"(.*?)"/);
-            if (region && region[1]) {
-                let regionCode = region[1];
-                result.message = `TikTok:已解锁 ✅ (地区: ${regionCode})`;
-                console.log(`${getTimestamp()} 🌍 TikTok 检测结果 - ${result.message}`);
-                console.log(`${getTimestamp()} 🔎 检测到的地区代码: ${regionCode}`);
-                $done({ 
-                    response: { 
-                        status: 200, 
-                        body: JSON.stringify(result), 
-                        headers: { "Content-Type": "application/json" } 
-                    } 
-                });
-            } else if (body.includes("The #TikTokTraditions") || body.includes("This LIVE isn't available")) {
-                result.message = "TikTok:未解锁 ❌";
-                console.log(`${getTimestamp()} ❌ TikTok 检测结果 - ${result.message}`);
-                console.log(`${getTimestamp()} 🔍 响应体中包含未解锁关键词`);
-                $done({ 
-                    response: { 
-                        status: 200, 
-                        body: JSON.stringify(result), 
-                        headers: { "Content-Type": "application/json" } 
-                    } 
-                });
-            } else {
-                result.message = "TikTok:检测失败，未知状态";
-                console.log(`${getTimestamp()} ❓ TikTok 检测结果 - ${result.message}`);
-                console.log(`${getTimestamp()} 🔍 响应体内容: ${body}`);
-                $done({ 
-                    response: { 
-                        status: 200, 
-                        body: JSON.stringify(result), 
-                        headers: { "Content-Type": "application/json" } 
-                    } 
-                });
-            }
-        } else {
-            result.message = "TikTok:未解锁 ❌ (地区信息缺失)";
-            console.log(`${getTimestamp()} ❌ TikTok 检测结果 - ${result.message}`);
-            console.log(`${getTimestamp()} 🔍 响应体中未找到地区信息`);
-            $done({ 
-                response: { 
-                    status: 200, 
-                    body: JSON.stringify(result), 
-                    headers: { "Content-Type": "application/json" } 
-                } 
-            });
-        }
-    } else {
-        result.message = "TikTok:检测失败，无法获取响应";
-        console.log(`${getTimestamp()} ❌ TikTok 检测结果 - ${result.message}`);
-        console.log(`${getTimestamp()} 🔍 响应体为空`);
-        $done({ 
-            response: { 
-                status: 200, 
-                body: JSON.stringify(result), 
-                headers: { "Content-Type": "application/json" } 
-            } 
-        });
+$httpClient.get(
+  {
+    url: "https://www.tiktok.com/",
+    timeout: 8000,
+    headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9" },
+  },
+  (err, response, data) => {
+    if (err || !response) {
+      return done("error", "", "TikTok: 检测失败（网络错误）");
     }
-});
+    if (response.status === 403 || response.status === 451) {
+      return done("locked", "", "TikTok: 未解锁（HTTP " + response.status + "）");
+    }
+    if (!data) {
+      return done("error", "", "TikTok: 检测失败（空响应）");
+    }
+    const body = String(data);
+    const m = body.match(/"region"\s*:\s*"([A-Za-z]{2})"/);
+    const region = m ? m[1].toUpperCase() : "";
+    if (region && BLOCKED_REGIONS.indexOf(region) !== -1) {
+      return done("locked", region, "TikTok: 未解锁（地区 " + region + "）");
+    }
+    const hasContent = /SIGI_STATE|itemStruct|__UNIVERSAL_DATA/.test(body);
+    // 先判可用：region + 正常内容标记 → 已解锁。
+    // 注："not available in your country" 是页面 JS 包里的 i18n 文案，可用区页面也含，
+    // 不能单独作封锁判据（2026-12 实测 US 可用区页面含此文案），只在无内容标记时参考。
+    if (region && hasContent) {
+      return done("unlocked", region, "TikTok: 已解锁");
+    }
+    if (/not available in your country|isn't available in your/i.test(body)) {
+      return done("locked", region, "TikTok: 未解锁（该地区不可用）");
+    }
+    if (region) {
+      return done("partial", region, "TikTok: 检测到地区但无正常内容标记，可能受限");
+    }
+    return done("error", "", "TikTok: 检测失败（未取到地区信息）");
+  }
+);
