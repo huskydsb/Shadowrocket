@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,10 +37,10 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // ChatGPT 可用性测试（Shadowrocket / Loon 通用语法）
-// 方法：串行两请求都发——api.openai.com 合规接口查国家限制，
-//       ios.chat.openai.com 查 VPN 限制。不带任何硬编码凭据。
+// 方法：串行两请求均发送：api.openai.com 合规接口查询国家限制，
+//       ios.chat.openai.com 查询 VPN 限制。不包含任何硬编码凭据。
 // 判据：unsupported_country→国家不支持；VPN 完整短语→App 受限；
-//       组合映射 unlocked/locked/partial；两请求都无明确响应→error。
+//       组合映射为 unlocked/locked/partial；两请求均无明确响应时返回 error。
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -57,7 +57,7 @@ function done(status, region, message) {
   });
 }
 
-// 有明确响应：无网络错、状态码为 200/401/403 且 body 非空
+// 明确响应：无网络错误、状态码为 200/401/403 且响应体非空
 function hasResponse(err, response, data) {
   return !err && !!response && [200, 401, 403].indexOf(response.status) !== -1 && !!data;
 }
