@@ -1,190 +1,116 @@
-const NF_BASE_URL = "https://www.netflix.com/title/80211492";
-let result = {};
-const flags = new Map([
-    ["AC", "🇦🇨"], ["AE", "🇦🇪"], ["AF", "🇦🇫"], ["AI", "🇦🇮"],
-    ["AL", "🇦🇱"], ["AM", "🇦🇲"], ["AQ", "🇦🇶"], ["AR", "🇦🇷"],
-    ["AS", "🇦🇸"], ["AT", "🇦🇹"], ["AU", "🇦🇺"], ["AW", "🇦🇼"],
-    ["AX", "🇦🇽"], ["AZ", "🇦🇿"], ["BA", "🇧🇦"], ["BB", "🇧🇧"],
-    ["BD", "🇧🇩"], ["BE", "🇧🇪"], ["BF", "🇧🇫"], ["BG", "🇧🇬"],
-    ["BH", "🇧🇭"], ["BI", "🇧🇮"], ["BJ", "🇧🇯"], ["BM", "🇧🇲"],
-    ["BN", "🇧🇳"], ["BO", "🇧🇴"], ["BR", "🇧🇷"], ["BS", "🇧🇸"],
-    ["BT", "🇧🇹"], ["BV", "🇧🇻"], ["BW", "🇧🇼"], ["BY", "🇧🇾"],
-    ["BZ", "🇧🇿"], ["CA", "🇨🇦"], ["CF", "🇨🇫"], ["CH", "🇨🇭"],
-    ["CK", "🇨🇰"], ["CL", "🇨🇱"], ["CM", "🇨🇲"], ["CN", "🇨🇳"],
-    ["CO", "🇨🇴"], ["CP", "🇨🇵"], ["CR", "🇨🇷"], ["CU", "🇨🇺"],
-    ["CV", "🇨🇻"], ["CW", "🇨🇼"], ["CX", "🇨🇽"], ["CY", "🇨🇾"],
-    ["CZ", "🇨🇿"], ["DE", "🇩🇪"], ["DG", "🇩🇬"], ["DJ", "🇩🇯"],
-    ["DK", "🇩🇰"], ["DM", "🇩🇲"], ["DO", "🇩🇴"], ["DZ", "🇩🇿"],
-    ["EA", "🇪🇦"], ["EC", "🇪🇨"], ["EE", "🇪🇪"], ["EG", "🇪🇬"],
-    ["EH", "🇪🇭"], ["ER", "🇪🇷"], ["ES", "🇪🇸"], ["ET", "🇪🇹"],
-    ["EU", "🇪🇺"], ["FI", "🇫🇮"], ["FJ", "🇫🇯"], ["FK", "🇫🇰"],
-    ["FM", "🇫🇲"], ["FO", "🇫"], ["FR", "🇫🇷"], ["GA", "🇬🇦"],
-    ["GB", "🇬🇧"], ["HK", "🇭🇰"], ["HU", "🇭🇺"], ["ID", "🇮🇩"],
-    ["IE", "🇮🇪"], ["IL", "🇮🇱"], ["IM", "🇮🇲"], ["IN", "🇮🇳"],
-    ["IS", "🇮🇸"], ["IT", "🇮🇹"], ["JP", "🇯🇵"], ["KR", "🇰🇷"],
-    ["LU", "🇱🇺"], ["MO", "🇲🇴"], ["MX", "🇲🇽"], ["MY", "🇲🇾"],
-    ["NL", "🇳🇱"], ["PH", "🇵🇭"], ["RO", "🇷🇴"], ["RS", "🇷🇸"],
-    ["RU", "🇷🇺"], ["RW", "🇷🇼"], ["SA", "🇸🇦"], ["SB", "🇧"],
-    ["SC", "🇸🇨"], ["SD", "🇸🇩"], ["SE", "🇸🇪"], ["SG", "🇸🇬"],
-    ["TH", "🇹🇭"], ["TN", "🇹🇳"], ["TO", "🇹🇴"], ["TR", "🇹🇷"],
-    ["TV", "🇹🇻"], ["TW", "🇨🇳"], ["UK", "🇬🇧"], ["UM", "🇺🇲"],
-    ["US", "🇺🇸"], ["UY", "🇺🇾"], ["UZ", "🇺🇿"], ["VA", "🇻🇦"],
-    ["VE", "🇻🇪"], ["VG", "🇻🇬"], ["VI", "🇻🇮"], ["VN", "🇻🇳"],
-    ["ZA", "🇿🇦"]
-]);
+// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+var __steps = [], __t0 = Date.now();
+function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
+(function () {
+  function wrap(name, fn) {
+    return function (opts, cb) {
+      var url = (opts && opts.url) || String(opts);
+      __log(name + " " + url);
+      var t = Date.now();
+      return fn.call($httpClient, opts, function (err, resp, data) {
+        __log("→ " + (err ? "请求错误 " + err : "HTTP " + (resp && resp.status)) +
+          "，" + (Date.now() - t) + "ms" + (data ? "，响应 " + String(data).length + " 字节" : "，无响应体"));
+        cb(err, resp, data);
+      });
+    };
+  }
+  if ($httpClient.get) $httpClient.get = wrap("GET", $httpClient.get);
+  if ($httpClient.post) $httpClient.post = wrap("POST", $httpClient.post);
+  var _log = console.log;
+  console.log = function () {
+    var msg = Array.prototype.slice.call(arguments).join(" ");
+    __log(msg.slice(0, 300));
+    if (_log) _log.apply(console, arguments);
+  };
+  var _done = $done;
+  $done = function (arg) {
+    try {
+      if (arg && arg.response && arg.response.body) {
+        var o = JSON.parse(arg.response.body);
+        __log("判定 status=" + o.status + " region=" + (o.region || "-") + " message=" + String(o.message || "").replace(/\n/g, " / "));
+        o.steps = __steps;
+        arg.response.body = JSON.stringify(o);
+      }
+    } catch (e) {}
+    _done(arg);
+  };
+})();
 
-function logWithTimestamp(message) {
-    const timestamp = new Date().toLocaleString('zh-CN', { 
-        hour12: false, 
-        timeZone: 'Asia/Shanghai', 
-        year: 'numeric', 
-        month: '2-digit', 
-        day: '2-digit', 
-        hour: '2-digit', 
-        minute: '2-digit', 
-        second: '2-digit'
-    }).replace(',', '');
-    console.log(`[${timestamp}] ${message}`);
+// Netflix 解锁测试（Shadowrocket / Loon 通用语法）
+// 方法：RRC 双片交叉法，串行请求一部非自制片与一部剧的 title 页。
+// 判据：403→未解锁；两片 body 都含 "Oh no!"→仅自制剧（partial）；
+//       至少一片不含→完整支持，地区从 body 的 countryName/id 或
+//       X-Originating-URL 头提取，提取不到留空（不默认 US）。
+
+const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const TITLES = ["81280792", "70143836"]; // LEGO Ninjago（非自制）/ Breaking Bad
+
+let finished = false;
+function done(status, region, message) {
+  if (finished) return;
+  finished = true;
+  $done({
+    response: {
+      status: 200,
+      headers: { "Content-Type": "application/json;charset=UTF-8" },
+      body: JSON.stringify({ status: status, region: region || "", message: message }),
+    },
+  });
 }
 
-function nfTest() {
-    return new Promise((resolve, reject) => {
-        let params = {
-            url: NF_BASE_URL,
-            timeout: 15000,
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.5 Safari/605.1.15',
-            }
-        };
-        
-        logWithTimestamp("▷ 开始发起 Netflix 请求...");
-        logWithTimestamp(`ℹ️ 请求配置: ${JSON.stringify(params, null, 2)}`);
-
-        $httpClient.get(params, (errormsg, response, data) => {
-            logWithTimestamp("\n---------- 请求处理阶段 ----------");
-            
-            if (errormsg) {
-                logWithTimestamp(`❌ 请求发生错误: ${JSON.stringify(errormsg)}`);
-                logWithTimestamp(`◉ 响应对象: ${response ? JSON.stringify(response) : '无响应'}`);
-                logWithTimestamp(`◉ 响应数据: ${data ? data.slice(0, 100) + '...' : '无数据'}`);
-                
-                result.message = "Netflix: 检测失败 ❗️";
-                logWithTimestamp(`✓ 设置结果: ${result.message}`);
-                $done({
-                    response: {
-                        status: 200,
-                        body: JSON.stringify(result),
-                        headers: { "Content-Type": "application/json" }
-                    }
-                });
-                resolve(errormsg);
-                return;
-            }
-
-            logWithTimestamp(`✔️ 收到响应 状态码: ${response.status}`);
-            logWithTimestamp(`◉ 响应头: ${JSON.stringify(response.headers, null, 2)}`);
-            logWithTimestamp(`◉ 响应体长度: ${data.length} 字符`);
-
-            if (response.status === 403) {
-                logWithTimestamp("🚫 进入 403 处理流程");
-                logWithTimestamp(`◼︎ 可能原因: 地区未支持/代理服务器限制`);
-                result.message = "Netflix: 未支持 🚫";
-                $done({
-                    response: {
-                        status: 200,
-                        body: JSON.stringify(result),
-                        headers: { "Content-Type": "application/json" }
-                    }
-                });
-                resolve("403 Not Available");
-            } else if (response.status === 404) {
-                logWithTimestamp("🔎 进入 404 处理流程");
-                logWithTimestamp(`◼︎ 可能原因: 仅支持自制剧`);
-                result.message = "Netflix: 支持自制剧集 ⚠️";
-                $done({
-                    response: {
-                        status: 200,
-                        body: JSON.stringify(result),
-                        headers: { "Content-Type": "application/json" }
-                    }
-                });
-                resolve("404 Not Found");
-            } else if (response.status === 200) {
-                logWithTimestamp("✅ 进入 200 处理流程");
-                
-                let ourl = response.headers['X-Originating-URL'] || 
-                          response.headers['X-Originating-Url'] || 
-                          response.headers['x-originating-url'];
-                
-                logWithTimestamp(`🌐 原始URL解析: ${ourl || '未找到相关头信息'}`);
-                logWithTimestamp(`◼︎ 检查的头信息键: [
-  "X-Originating-URL": "${response.headers['X-Originating-URL']}",
-  "X-Originating-Url": "${response.headers['X-Originating-Url']}",
-  "x-originating-url": "${response.headers['x-originating-url']}"
-]`);
-
-                if (!ourl) {
-                    logWithTimestamp("⚠️ 未检测到地域信息，使用默认处理");
-                    result.message = "Netflix: 完整支持 ⟦未知地区⟧ 🎉";
-                    $done({
-                        response: {
-                            status: 200,
-                            body: JSON.stringify(result),
-                            headers: { "Content-Type": "application/json" }
-                        }
-                    });
-                    resolve();
-                    return;
-                }
-
-                logWithTimestamp("🔄 开始解析地域代码...");
-                let urlParts = ourl.split('/');
-                logWithTimestamp(`◉ URL分割结果: ${JSON.stringify(urlParts)}`);
-                
-                let region = urlParts[3] ? urlParts[3] : 'title';
-                logWithTimestamp(`◉ 提取的原始地域代码: ${region}`);
-                
-                region = region.split('-')[0];
-                logWithTimestamp(`◉ 处理后的地域代码: ${region}`);
-                
-                if (region === 'title') {
-                    logWithTimestamp("⚠️ 检测到特殊地域代码 'title'，默认设置为 'us'");
-                    region = 'us';
-                }
-                
-                const regionFlag = flags.get(region.toUpperCase()) || '🇺🇳 未知';
-                logWithTimestamp(`🌍 最终地域信息: ${regionFlag} (${region.toUpperCase()})`);
-                
-                result.message = `Netflix: 完整支持 ⟦${regionFlag}（${region.toUpperCase()}）⟧ 🎉`;
-                $done({
-                    response: {
-                        status: 200,
-                        body: JSON.stringify(result),
-                        headers: { "Content-Type": "application/json" }
-                    }
-                });
-                resolve(region);
-            } else {
-                logWithTimestamp(`⚠️ 进入非常规状态码处理: ${response.status}`);
-                logWithTimestamp(`◼︎ 非预期状态码，标记为检测失败`);
-                result.message = "Netflix: 检测失败 ❗️";
-                $done({
-                    response: {
-                        status: 200,
-                        body: JSON.stringify(result),
-                        headers: { "Content-Type": "application/json" }
-                    }
-                });
-                resolve(response.status);
-            }
-        });
-    });
+function extractRegion(response, body) {
+  // body 内嵌数据：...,"id":"us","countryName":"United States",...
+  let m = body.match(/"id"\s*:\s*"([a-z]{2})"\s*,\s*"countryName"/i);
+  if (m) return m[1].toUpperCase();
+  m = body.match(/"countryName"[^}]*?"id"\s*:\s*"([a-z]{2})"/i);
+  if (m) return m[1].toUpperCase();
+  const headers = (response && response.headers) || {};
+  const ourl = headers["X-Originating-URL"] || headers["X-Originating-Url"] || headers["x-originating-url"] || "";
+  const seg = String(ourl).split("/")[3] || "";
+  const code = seg.split("-")[0];
+  if (/^[a-z]{2}$/i.test(code)) return code.toUpperCase();
+  return "";
 }
 
-nfTest().then(region => {
-    logWithTimestamp(`\n🎯 检测结果: ${JSON.stringify(result, null, 2)}`);
-    $done();
-}).catch(error => {
-    logWithTimestamp(`\n❌ 发生错误: ${JSON.stringify({ error: error }, null, 2)}`);
-    $done();
-});
+const results = [];
+
+function fetchTitle(index) {
+  if (index >= TITLES.length) return judge();
+  $httpClient.get(
+    {
+      url: "https://www.netflix.com/title/" + TITLES[index],
+      timeout: 8000,
+      headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9" },
+    },
+    (err, response, data) => {
+      results.push({ err: !!err, response: response || null, body: data ? String(data) : "" });
+      fetchTitle(index + 1);
+    }
+  );
+}
+
+function judge() {
+  if (results.some((r) => r.response && r.response.status === 403)) {
+    return done("locked", "", "Netflix: 未解锁（该地区未支持或 IP 被封）");
+  }
+  const ok = results.filter((r) => !r.err && r.response && r.body);
+  if (ok.length === 0) {
+    return done("error", "", "Netflix: 检测失败（网络错误或空响应）");
+  }
+  const ohNo = ok.map((r) => r.body.indexOf("Oh no!") !== -1);
+  if (ok.length === TITLES.length && ohNo.every(Boolean)) {
+    const region = extractRegion(ok[0].response, ok[0].body);
+    return done("partial", region, "Netflix: 仅支持自制剧");
+  }
+  if (ohNo.some((v) => !v)) {
+    let region = "";
+    for (const r of ok) {
+      region = extractRegion(r.response, r.body);
+      if (region) break;
+    }
+    return done("unlocked", region, "Netflix: 完整支持");
+  }
+  return done("error", "", "Netflix: 检测失败（响应异常）");
+}
+
+fetchTitle(0);
