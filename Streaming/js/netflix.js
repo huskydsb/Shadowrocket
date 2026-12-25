@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,10 +37,10 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // Netflix 解锁测试（Shadowrocket / Loon 通用语法）
-// 方法：RRC 双片交叉法，串行请求一部非自制片与一部剧的 title 页。
-// 判据：403→未解锁；两片 body 都含 "Oh no!"→仅自制剧（partial）；
-//       至少一片不含→完整支持，地区从 body 的 countryName/id 或
-//       X-Originating-URL 头提取，提取不到留空（不默认 US）。
+// 方法：RRC 双片交叉验证，串行请求一部非自制片与一部剧的 title 页。
+// 判据：403→未解锁；两部影片的响应体均含 "Oh no!"→仅自制剧（partial）；
+//       至少一部不含→完整支持，地区从 响应体的 countryName/id 或
+//       X-Originating-URL 头提取，提无法获取留空（不默认判定为 US）。
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const TITLES = ["81280792", "70143836"]; // LEGO Ninjago（非自制）/ Breaking Bad
@@ -59,7 +59,7 @@ function done(status, region, message) {
 }
 
 function extractRegion(response, body) {
-  // body 内嵌数据：...,"id":"us","countryName":"United States",...
+  // 响应体内嵌数据：...,"id":"us","countryName":"United States",...
   let m = body.match(/"id"\s*:\s*"([a-z]{2})"\s*,\s*"countryName"/i);
   if (m) return m[1].toUpperCase();
   m = body.match(/"countryName"[^}]*?"id"\s*:\s*"([a-z]{2})"/i);
