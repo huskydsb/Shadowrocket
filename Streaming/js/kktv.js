@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -38,8 +38,8 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 
 // KKTV 解锁测试
 // 检测方法：GET api.kktv.me/v3/ipcheck，服务端按出口 IP 返回 country 与 is_allowed
-// 判据：country=TW 且 is_allowed → unlocked；TW 但 !is_allowed → partial（IP 在台但被风控）；
-//       非 TW → locked；解析失败/data 缺失 → error
+// 判据：country=TW 且 is_allowed → unlocked；TW 但 !is_allowed → partial（IP 位于台湾但被风控）；
+//       非 TW → locked；解析失败或 data 缺失 → error
 (function () {
   var finished = false;
   function finish(status, region, message) {
