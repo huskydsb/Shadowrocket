@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -38,7 +38,7 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 
 // DAZN 解锁检测
 // 方法：POST startup.core.indazn.com 的 Startup 接口，读返回的 Region 字段。
-// 判据：body 含 "Security policy has been breached" → locked（IP 被封，与地区未开通区分）；
+// 判据：响应体含 "Security policy has been breached" → locked（IP 被封，与地区未开通区分）；
 //       Region.isAllowed=true → unlocked+GeolocatedCountry；false → locked+region；
 //       字段缺失/非布尔、odata.error、解析失败 → error。
 
