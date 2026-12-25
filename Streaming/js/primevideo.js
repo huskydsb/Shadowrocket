@@ -1,68 +1,83 @@
-let url = "https://www.primevideo.com/";
-let headers = {
-    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 14_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 PrimeVideo/1.0"
-};
+// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+var __steps = [], __t0 = Date.now();
+function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
+(function () {
+  function wrap(name, fn) {
+    return function (opts, cb) {
+      var url = (opts && opts.url) || String(opts);
+      __log(name + " " + url);
+      var t = Date.now();
+      return fn.call($httpClient, opts, function (err, resp, data) {
+        __log("→ " + (err ? "请求错误 " + err : "HTTP " + (resp && resp.status)) +
+          "，" + (Date.now() - t) + "ms" + (data ? "，响应 " + String(data).length + " 字节" : "，无响应体"));
+        cb(err, resp, data);
+      });
+    };
+  }
+  if ($httpClient.get) $httpClient.get = wrap("GET", $httpClient.get);
+  if ($httpClient.post) $httpClient.post = wrap("POST", $httpClient.post);
+  var _log = console.log;
+  console.log = function () {
+    var msg = Array.prototype.slice.call(arguments).join(" ");
+    __log(msg.slice(0, 300));
+    if (_log) _log.apply(console, arguments);
+  };
+  var _done = $done;
+  $done = function (arg) {
+    try {
+      if (arg && arg.response && arg.response.body) {
+        var o = JSON.parse(arg.response.body);
+        __log("判定 status=" + o.status + " region=" + (o.region || "-") + " message=" + String(o.message || "").replace(/\n/g, " / "));
+        o.steps = __steps;
+        arg.response.body = JSON.stringify(o);
+      }
+    } catch (e) {}
+    _done(arg);
+  };
+})();
 
-const regionFlags = {
-    AC: "🇦🇨", AE: "🇦🇪", AF: "🇦🇫", AI: "🇦🇮", AL: "🇦🇱", AM: "🇦🇲", AQ: "🇦🇶", AR: "🇦🇷", AS: "🇦🇸", AT: "🇦🇹", AU: "🇦🇺", AW: "🇦🇼",
-    AX: "🇦🇽", AZ: "🇦🇿", BA: "🇧🇦", BB: "🇧🇧", BD: "🇧🇩", BE: "🇧🇪", BF: "🇧🇫", BG: "🇧🇬", BH: "🇧🇭", BI: "🇧🇮", BJ: "🇧🇯", BM: "🇧🇲",
-    BN: "🇧🇳", BO: "🇧🇴", BR: "🇧🇷", BS: "🇧🇸", BT: "🇧🇹", BV: "🇧🇻", BW: "🇧🇼", BY: "🇧🇾", BZ: "🇧🇿", CA: "🇨🇦", CF: "🇨🇫", CH: "🇨🇭",
-    CK: "🇨🇰", CL: "🇨🇱", CM: "🇨🇲", CN: "🇨🇳", CO: "🇨🇴", CP: "🇨🇵", CR: "🇨🇷", CU: "🇨🇺", CV: "🇨🇻", CW: "🇨🇼", CX: "🇨🇽", CY: "🇨🇾",
-    CZ: "🇨🇿", DE: "🇩🇪", DG: "🇩🇬", DJ: "🇩🇯", DK: "🇩🇰", DM: "🇩🇲", DO: "🇩🇴", DZ: "🇩🇿", EA: "🇪🇦", EC: "🇪🇨", EE: "🇪🇪", EG: "🇪🇬",
-    EH: "🇪🇭", ER: "🇪🇷", ES: "🇪🇸", ET: "🇪🇹", EU: "🇪🇺", FI: "🇫🇮", FJ: "🇫🇯", FK: "🇫🇰", FM: "🇫🇲", FO: "🇫🇴", FR: "🇫🇷", GA: "🇬🇦",
-    GB: "🇬🇧", GD: "🇬🇩", GE: "🇬🇪", GF: "🇬🇫", GG: "🇬🇬", GH: "🇬🇭", GI: "🇬🇮", GL: "🇬🇱", GM: "🇬🇲", GN: "🇬🇳", GP: "🇬🇵", GQ: "🇬🇶",
-    GR: "🇬🇷", GT: "🇬🇹", GU: "🇬🇺", GW: "🇬🇼", GY: "🇬🇾", HK: "🇭🇰", HM: "🇭🇲", HN: "🇭🇳", HR: "🇭🇷", HT: "🇭🇹", HU: "🇭🇺", ID: "🇮🇩",
-    IE: "🇮🇪", IL: "🇮🇱", IM: "🇮🇲", IN: "🇮🇳", IO: "🇮🇴", IQ: "🇮🇶", IR: "🇮🇷", IS: "🇮🇸", IT: "🇮🇹", JE: "🇯🇪", JM: "🇯🇲", JO: "🇯🇴",
-    JP: "🇯🇵", KE: "🇰🇪", KG: "🇰🇬", KH: "🇰🇭", KI: "🇰🇮", KM: "🇰🇲", KN: "🇰🇳", KP: "🇰🇵", KR: "🇰🇷", KW: "🇰🇼", KY: "🇰🇾", KZ: "🇰🇿",
-    LA: "🇱🇦", LB: "🇱🇧", LC: "🇱🇨", LI: "🇱🇮", LK: "🇱🇰", LR: "🇱🇷", LS: "🇱🇸", LT: "🇱🇹", LU: "🇱🇺", LV: "🇱🇻", LY: "🇱🇾", MA: "🇲🇦",
-    MC: "🇲🇨", MD: "🇲🇩", ME: "🇲🇪", MF: "🇲🇫", MG: "🇲🇬", MH: "🇲🇭", MK: "🇲🇰", ML: "🇲🇱", MM: "🇲🇲", MN: "🇲🇳", MO: "🇲🇴", MP: "🇲🇵",
-    MQ: "🇲🇶", MR: "🇲🇷", MS: "🇲🇸", MT: "🇲🇹", MU: "🇲🇺", MV: "🇲🇻", MW: "🇲🇼", MX: "🇲🇽", MY: "🇲🇾", MZ: "🇲🇿", NA: "🇳🇦", NC: "🇳🇨",
-    NE: "🇳🇪", NF: "🇳🇫", NG: "🇳🇬", NI: "🇳🇮", NL: "🇳🇱", NO: "🇳🇴", NP: "🇳🇵", NR: "🇳🇷", NU: "🇳🇺", NZ: "🇳🇿", OM: "🇴🇲", PA: "🇵🇦",
-    PE: "🇵🇪", PF: "🇵🇫", PG: "🇵🇬", PH: "🇵🇭", PK: "🇵🇰", PL: "🇵🇱", PM: "🇵🇲", PN: "🇵🇳", PR: "🇵🇷", PT: "🇵🇹", PW: "🇵🇼", PY: "🇵🇾",
-    QA: "🇶🇦", RE: "🇷🇪", RO: "🇷🇴", RS: "🇷🇸", RU: "🇷🇺", RW: "🇷🇼", SA: "🇸🇦", SB: "🇸🇧", SC: "🇸🇨", SD: "🇸🇩", SE: "🇸🇪", SG: "🇸🇬",
-    SH: "🇸🇭", SI: "🇸🇮", SJ: "🇸🇯", SK: "🇸🇰", SL: "🇸🇱", SM: "🇸🇲", SN: "🇸🇳", SO: "🇸🇴", SR: "🇸🇷", SS: "🇸🇸", ST: "🇸🇹", SV: "🇸🇻",
-    SX: "🇸🇽", SY: "🇸🇾", SZ: "🇸🇿", TC: "🇹🇨", TD: "🇹🇩", TF: "🇹🇫", TG: "🇹🇬", TH: "🇹🇭", TJ: "🇹🇯", TK: "🇹🇰", TL: "🇹🇱", TM: "🇹🇲",
-    TN: "🇹🇳", TO: "🇹🇴", TR: "🇹🇷", TT: "🇹🇹", TV: "🇹🇻", TW: "🇹🇼", TZ: "🇹🇿", UA: "🇺🇦", UG: "🇺🇬", UM: "🇺🇲", US: "🇺🇸", UY: "🇺🇾",
-    UZ: "🇺🇿", VA: "🇻🇦", VC: "🇻🇨", VE: "🇻🇪", VG: "🇻🇬", VI: "🇻🇮", VN: "🇻🇳", VU: "🇻🇺", WF: "🇼🇫", WS: "🇼🇸", XK: "🇽🇰", YE: "🇾🇪",
-    YT: "🇾🇹", ZA: "🇿🇦", ZM: "🇿🇲", ZW: "🇿🇼"
-};
-function getTimeStamp() {
-    const now = new Date();
-    return `[${now.getFullYear()}-${String(now.getMonth()+1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}]`;
+// Prime Video 解锁检测
+// 方法：GET primevideo.com 首页，解析页面内嵌的服务受限标记与当前地区字段。
+// 判据："isServiceRestricted":true → locked；为 false 或字段缺失且有
+//       "currentTerritory":"XX" → unlocked+region；两者皆无 → error。
+//       （旧版只查字段名不查值，字段常驻为 false 时会反向误报，故改为查值。）
+
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
+
+let finished = false;
+function finish(status, region, message) {
+  if (finished) return;
+  finished = true;
+  $done({
+    response: {
+      status: 200,
+      headers: { "Content-Type": "application/json;charset=UTF-8" },
+      body: JSON.stringify({ status: status, region: region || "", message: message })
+    }
+  });
 }
 
-console.log(`${getTimeStamp()} 🚀 启动检测请求 - 目标URL: ${url}`);
-$httpClient.get({ url: url, headers: headers }, function (error, response, body) {
-    let result = {};
-    console.log(`${getTimeStamp()} 📥 收到响应 - 状态码: ${response?.status || '无响应'}`);
+$httpClient.get({
+  url: "https://www.primevideo.com/",
+  timeout: 8000,
+  headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9" }
+}, function (err, response, data) {
+  if (err) return finish("error", "", "Prime Video: 连接失败 (" + err + ")");
+  const code = response ? response.status : 0;
+  const body = data || "";
 
-    if (error) {
-        console.log(`${getTimeStamp()} ❌ 网络错误: ${error}`);
-        result.message = "Prime Video: 连接失败";
-    } else if (body) {
-        console.log(`${getTimeStamp()} ✅ 响应长度: ${(body.length/1024).toFixed(2)}KB`);
+  const restricted = body.match(/"isServiceRestricted"\s*:\s*(true|false)/);
+  const territory = body.match(/"currentTerritory"\s*:\s*"([A-Za-z]{2})"/);
+  const region = territory ? territory[1].toUpperCase() : "";
 
-        const isBlocked = body.includes("isServiceRestricted");
-        const regionMatch = body.match(/"currentTerritory":"(.*?)"/);
-        const flag = regionMatch ? (regionFlags[regionMatch[1]] || '🌐') : '❓';
-
-        if (isBlocked) {
-            console.log(`${getTimeStamp()} ⚠️ 服务受限标记被触发`);
-            result.message = "Prime Video: 服务受限 ❌";
-        } else if (regionMatch) {
-            console.log(`${getTimeStamp()} 🌍 识别到地区代码: ${regionMatch[1]} ${flag}`);
-            result.message = `Prime Video: 已解锁 ✅ (${flag} ${regionMatch[1]})`;
-        } else {
-            console.log(`${getTimeStamp()} ⚠️ 异常响应结构`);
-            result.message = "Prime Video: 检测异常";
-        }
-    } else {
-        console.log(`${getTimeStamp()} ⚠️ 空响应体`);
-        result.message = "Prime Video: 无有效响应";
-    }
-
-    console.log(`${getTimeStamp()} 📊 最终结果: ${result.message}`);
-    $done({ response: { status: 200, body: JSON.stringify(result) } });
+  if (restricted && restricted[1] === "true") {
+    return finish("locked", region, "Prime Video: 服务受限" + (region ? " (地区: " + region + ")" : ""));
+  }
+  if (region) {
+    return finish("unlocked", region, "Prime Video: 已解锁 (地区: " + region + ")");
+  }
+  if (restricted && restricted[1] === "false") {
+    return finish("unlocked", "", "Prime Video: 已解锁 (地区未知)");
+  }
+  return finish("error", "", "Prime Video: 检测异常 (HTTP " + code + "，页面无受限标记与地区字段)");
 });
-
-console.log(`${getTimeStamp()} ⏳ 等待响应...`);
