@@ -1,94 +1,120 @@
-let result = {};
-let regions = {
-  mainland: "哔哩哔哩大陆限定",
-  hkMctw: "哔哩哔哩港澳台限定",
-  tw: "哔哩哔哩台湾限定",
-};
-
-(async () => {
-  try {
-    console.log(`[${new Date().toLocaleString()}] 🚀 开始 Bilibili 解锁检测...`);
-    await MediaUnlockTest_Bilibili("mainland");
-    await MediaUnlockTest_Bilibili("hkMctw");
-    await MediaUnlockTest_Bilibili("tw");
-    console.log(`[${new Date().toLocaleString()}] 🎉 Bilibili 解锁检测完成`);
-  } catch (error) {
-    result.message = `❌ 发生错误: ${error.message}`;
-    console.log(`[${new Date().toLocaleString()}] ❌ 错误信息: ${error.message}`);
+// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+var __steps = [], __t0 = Date.now();
+function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
+(function () {
+  function wrap(name, fn) {
+    return function (opts, cb) {
+      var url = (opts && opts.url) || String(opts);
+      __log(name + " " + url);
+      var t = Date.now();
+      return fn.call($httpClient, opts, function (err, resp, data) {
+        __log("→ " + (err ? "请求错误 " + err : "HTTP " + (resp && resp.status)) +
+          "，" + (Date.now() - t) + "ms" + (data ? "，响应 " + String(data).length + " 字节" : "，无响应体"));
+        cb(err, resp, data);
+      });
+    };
   }
+  if ($httpClient.get) $httpClient.get = wrap("GET", $httpClient.get);
+  if ($httpClient.post) $httpClient.post = wrap("POST", $httpClient.post);
+  var _log = console.log;
+  console.log = function () {
+    var msg = Array.prototype.slice.call(arguments).join(" ");
+    __log(msg.slice(0, 300));
+    if (_log) _log.apply(console, arguments);
+  };
+  var _done = $done;
+  $done = function (arg) {
+    try {
+      if (arg && arg.response && arg.response.body) {
+        var o = JSON.parse(arg.response.body);
+        __log("判定 status=" + o.status + " region=" + (o.region || "-") + " message=" + String(o.message || "").replace(/\n/g, " / "));
+        o.steps = __steps;
+        arg.response.body = JSON.stringify(o);
+      }
+    } catch (e) {}
+    _done(arg);
+  };
+})();
 
-  result.message = Object.values(result).join('<br>');
-  console.log(`[${new Date().toLocaleString()}] 📄 返回结果: ${JSON.stringify(result)}`);
-
+// Bilibili 三区限定解锁检测（大陆 / 港澳台 / 台湾）
+// 方法：串行请求三部地区限定番剧的 pgc/player/web/playurl 接口（照 RRC 三个 Bilibili 函数）
+// 判据：响应 JSON 的 code：0=该区解锁，-10403=未解锁，其他/解析失败=异常；三区全解锁 unlocked、部分解锁 partial、全未解锁 locked、全异常 error
+let finished = false;
+function finish(status, region, message) {
+  if (finished) return;
+  finished = true;
   $done({
     response: {
       status: 200,
-      body: JSON.stringify(result),
-      headers: { "Content-Type": "application/json" },
-    },
+      headers: { "Content-Type": "application/json;charset=UTF-8" },
+      body: JSON.stringify({ status: status, region: region || "", message: message })
+    }
   });
-})();
+}
 
-async function MediaUnlockTest_Bilibili(region) {
-  const randsession = generateUUID();
-  let url = getBilibiliUrl(region, randsession);
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-  console.log(`[${new Date().toLocaleString()}] 🔍 检测 ${regions[region]}...`);
-  console.log(`[${new Date().toLocaleString()}] 🔗 请求 URL: ${url}`);
+// 三部地区限定番剧 ep_id 写死（照原脚本/RRC），番剧下架时需更换
+const AREAS = [
+  {
+    name: "哔哩哔哩大陆限定",
+    url: "https://api.bilibili.com/pgc/player/web/playurl?avid=82846771&qn=0&type=&otype=json&ep_id=307247&fourk=1&fnver=0&fnval=16&session={session}&module=bangumi"
+  },
+  {
+    name: "哔哩哔哩港澳台限定",
+    url: "https://api.bilibili.com/pgc/player/web/playurl?avid=18281381&cid=29892777&qn=0&type=&otype=json&ep_id=183799&fourk=1&fnver=0&fnval=16&session={session}&module=bangumi"
+  },
+  {
+    name: "哔哩哔哩台湾限定",
+    url: "https://api.bilibili.com/pgc/player/web/playurl?avid=50762638&cid=100279344&qn=0&type=&otype=json&ep_id=268176&fourk=1&fnver=0&fnval=16&session={session}&module=bangumi"
+  }
+];
 
-  let options = {
-    url: url,
-    headers: {
-      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-    },
-    timeout: 10000,
-  };
+function randSession() {
+  let s = "";
+  for (let i = 0; i < 32; i++) s += "0123456789abcdef"[Math.floor(Math.random() * 16)];
+  return s;
+}
 
-  return new Promise((resolve, reject) => {
-    $httpClient.get(options, (error, response, body) => {
-      if (error) {
-        result[region] = `${regions[region]}: ❌ 网络连接失败`;
-        console.log(`[${new Date().toLocaleString()}] ❌ ${regions[region]}: 网络连接失败`);
-        console.log(`[${new Date().toLocaleString()}] 🔍 错误详情: ${error}`);
-        resolve();
+const results = []; // {name, state: "unlocked"|"locked"|"error", note}
+
+function testArea(index) {
+  if (index >= AREAS.length) {
+    const unlockedCount = results.filter(function (r) { return r.state === "unlocked"; }).length;
+    const lockedCount = results.filter(function (r) { return r.state === "locked"; }).length;
+    let status;
+    if (unlockedCount === AREAS.length) status = "unlocked";
+    else if (unlockedCount > 0) status = "partial";
+    else if (lockedCount > 0) status = "locked";
+    else status = "error";
+    const message = results.map(function (r) { return r.name + ": " + r.note; }).join("\n");
+    return finish(status, "", message);
+  }
+
+  const area = AREAS[index];
+  $httpClient.get(
+    { url: area.url.replace("{session}", randSession()), headers: { "User-Agent": UA }, timeout: 8000 },
+    function (err, resp, data) {
+      if (err) {
+        results.push({ name: area.name, state: "error", note: "检测异常（网络错误）" });
+      } else if (!resp || resp.status !== 200) {
+        results.push({ name: area.name, state: "error", note: "检测异常 (HTTP " + (resp ? resp.status : "?") + ")" });
       } else {
-        console.log(`[${new Date().toLocaleString()}] 📄 响应体内容: ${body}`);
-        let code = extractResultCode(body);
-        if (code === "0") {
-          result[region] = `${regions[region]}: ✅ 解锁成功`;
-          console.log(`[${new Date().toLocaleString()}] 🎉 ${regions[region]}: 解锁成功`);
-        } else if (code === "-10403") {
-          result[region] = `${regions[region]}: ❌ 未解锁`;
-          console.log(`[${new Date().toLocaleString()}] ❌ ${regions[region]}: 未解锁`);
-        } else {
-          result[region] = `${regions[region]}: ❌ 错误代码: ${code}`;
-          console.log(`[${new Date().toLocaleString()}] ❌ ${regions[region]}: 错误代码: ${code}`);
+        let code = null;
+        try {
+          const parsed = JSON.parse(data);
+          if (parsed && typeof parsed.code === "number") code = parsed.code;
+        } catch (e) {
+          code = null;
         }
-        resolve();
+        if (code === 0) results.push({ name: area.name, state: "unlocked", note: "已解锁" });
+        else if (code === -10403) results.push({ name: area.name, state: "locked", note: "未解锁" });
+        else if (code === null) results.push({ name: area.name, state: "error", note: "检测异常（响应解析失败）" });
+        else results.push({ name: area.name, state: "error", note: "检测异常 (code: " + code + ")" });
       }
-    });
-  });
+      testArea(index + 1);
+    }
+  );
 }
 
-function getBilibiliUrl(region, randsession) {
-  const urls = {
-    mainland: `https://api.bilibili.com/pgc/player/web/playurl?avid=82846771&qn=0&type=&otype=json&ep_id=307247&fourk=1&fnver=0&fnval=16&session=${randsession}&module=bangumi`,
-    hkMctw: `https://api.bilibili.com/pgc/player/web/playurl?avid=18281381&cid=29892777&qn=0&type=&otype=json&ep_id=183799&fourk=1&fnver=0&fnval=16&session=${randsession}&module=bangumi`,
-    tw: `https://api.bilibili.com/pgc/player/web/playurl?avid=50762638&cid=100279344&qn=0&type=&otype=json&ep_id=268176&fourk=1&fnver=0&fnval=16&session=${randsession}&module=bangumi`,
-  };
-  return urls[region] || "";
-}
-
-function extractResultCode(body) {
-  const result = body.match(/"code"\s*:\s*(-?\d+)/);
-  return result ? result[1] : null;
-}
-
-function generateUUID() {
-  let dt = new Date().getTime();
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    let r = (dt + Math.random() * 16) % 16 | 0;
-    dt = Math.floor(dt / 16);
-    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
-  });
-}
+testArea(0);
