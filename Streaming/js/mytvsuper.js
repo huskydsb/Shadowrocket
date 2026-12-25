@@ -1,0 +1,77 @@
+// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+var __steps = [], __t0 = Date.now();
+function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
+(function () {
+  function wrap(name, fn) {
+    return function (opts, cb) {
+      var url = (opts && opts.url) || String(opts);
+      __log(name + " " + url);
+      var t = Date.now();
+      return fn.call($httpClient, opts, function (err, resp, data) {
+        __log("→ " + (err ? "请求错误 " + err : "HTTP " + (resp && resp.status)) +
+          "，" + (Date.now() - t) + "ms" + (data ? "，响应 " + String(data).length + " 字节" : "，无响应体"));
+        cb(err, resp, data);
+      });
+    };
+  }
+  if ($httpClient.get) $httpClient.get = wrap("GET", $httpClient.get);
+  if ($httpClient.post) $httpClient.post = wrap("POST", $httpClient.post);
+  var _log = console.log;
+  console.log = function () {
+    var msg = Array.prototype.slice.call(arguments).join(" ");
+    __log(msg.slice(0, 300));
+    if (_log) _log.apply(console, arguments);
+  };
+  var _done = $done;
+  $done = function (arg) {
+    try {
+      if (arg && arg.response && arg.response.body) {
+        var o = JSON.parse(arg.response.body);
+        __log("判定 status=" + o.status + " region=" + (o.region || "-") + " message=" + String(o.message || "").replace(/\n/g, " / "));
+        o.steps = __steps;
+        arg.response.body = JSON.stringify(o);
+      }
+    } catch (e) {}
+    _done(arg);
+  };
+})();
+
+// myTV SUPER 解锁测试（移植自 RegionRestrictionCheck MediaUnlockTest_MyTVSuper）
+// 检测方法：GET www.mytvsuper.com/api/auth/getSession/self/，服务端按出口 IP 返回 country_code
+// 判据：HK → unlocked；其他地区 → locked；网络/解析失败 → error
+(function () {
+  var finished = false;
+  function finish(status, region, message) {
+    if (finished) return;
+    finished = true;
+    $done({
+      response: {
+        status: 200,
+        headers: { "Content-Type": "application/json;charset=UTF-8" },
+        body: JSON.stringify({ status: status, region: region || "", message: message })
+      }
+    });
+  }
+
+  $httpClient.get({
+    url: "https://www.mytvsuper.com/api/auth/getSession/self/",
+    timeout: 8000,
+    headers: {
+      "Accept": "application/json",
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
+    }
+  }, function (err, response, data) {
+    if (err) return finish("error", "", "myTV SUPER: 网络连接失败");
+    if (!response || response.status !== 200) {
+      return finish("error", "", "myTV SUPER: 请求失败，状态码 " + (response ? response.status : "无响应"));
+    }
+    var parsed;
+    try { parsed = JSON.parse(data); } catch (e) {
+      return finish("error", "", "myTV SUPER: 响应解析失败");
+    }
+    var country = parsed && typeof parsed.country_code === "string" ? parsed.country_code.toUpperCase() : "";
+    if (!country) return finish("error", "", "myTV SUPER: 响应缺少地区字段");
+    if (country === "HK") return finish("unlocked", "HK", "myTV SUPER: 已解锁 (地区: HK)");
+    return finish("locked", country, "myTV SUPER: 未解锁 (地区: " + country + "，仅香港可用)");
+  });
+})();
