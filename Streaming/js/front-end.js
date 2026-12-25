@@ -59,7 +59,7 @@ const html = `<!DOCTYPE html>
   .glow i:nth-child(3){width:46vw;height:46vw;left:20vw;bottom:-26vw;background:rgba(45,212,191,.60)}
   .wrap{position:relative;z-index:1;max-width:1060px;margin:0 auto;padding:0 16px calc(44px + env(safe-area-inset-bottom))}
 
-  header{padding:calc(24px + env(safe-area-inset-top)) 4px 4px}
+  header{margin:0;padding:calc(24px + env(safe-area-inset-top)) 4px 0}
   .brand{display:flex;align-items:center;justify-content:center;gap:14px;text-decoration:none;color:inherit;text-align:left}
   .brand img{
     width:56px;height:56px;border-radius:16px;flex:0 0 auto;background:#fff;object-fit:cover;
@@ -78,8 +78,8 @@ const html = `<!DOCTYPE html>
     backdrop-filter:blur(22px) saturate(1.9);-webkit-backdrop-filter:blur(22px) saturate(1.9);
     border:1px solid var(--edge);box-shadow:var(--shadow), var(--specular);
   }
-  .summary{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
-  .stat{flex:1 1 70px;border-radius:22px;padding:14px 16px;
+  .summary{margin-top:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .stat{min-width:0;border-radius:22px;padding:14px 16px;
     background:var(--glass);backdrop-filter:blur(22px) saturate(1.9);-webkit-backdrop-filter:blur(22px) saturate(1.9);
     border:1px solid var(--edge);box-shadow:var(--shadow), var(--specular)}
   .stat .num{font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
@@ -88,12 +88,14 @@ const html = `<!DOCTYPE html>
 
   /* 悬浮玻璃工具栏 */
   .toolbar{
-    position:sticky;top:calc(10px + env(safe-area-inset-top));z-index:20;
-    margin:16px 0 0;padding:12px;border-radius:26px;
+    position:relative;z-index:20;
+    margin:12px 0 0;padding:12px;border-radius:26px;
     background:var(--glass);backdrop-filter:blur(26px) saturate(2);-webkit-backdrop-filter:blur(26px) saturate(2);
     border:1px solid var(--edge);box-shadow:var(--shadow), var(--specular);
   }
   .toolbar .row{display:flex;gap:8px;align-items:center}
+  .toolbar.fixed{position:fixed;top:10px;left:16px;right:16px;max-width:1028px;margin:0 auto}
+  .toolbar-ph{display:none}
   .btn{
     appearance:none;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:14px;
     border-radius:999px;padding:12px 18px;
@@ -140,6 +142,23 @@ const html = `<!DOCTYPE html>
   .card[data-status="partial"]::before{background:linear-gradient(90deg,transparent,var(--warn),transparent)}
   .card[data-status="error"]::before{background:linear-gradient(90deg,transparent,var(--err),transparent)}
   .card.hide{display:none}
+  .card[data-status="unlocked"]{border-color:rgba(255,255,255,.35);box-shadow:0 6px 18px rgba(31,38,135,.10), var(--specular)}
+  .card[data-status="locked"],.card[data-status="error"]{border-color:rgba(255,255,255,.75)}
+  .card[data-status="untested"]{opacity:.82}
+  .card.testing{animation:breathe 1.6s ease-in-out infinite}
+  @keyframes breathe{0%,100%{box-shadow:0 0 0 0 rgba(0,113,227,.0),var(--shadow),var(--specular)}50%{box-shadow:0 0 0 3px rgba(0,113,227,.45),var(--shadow),var(--specular)}}
+  .queue-badge{position:absolute;top:10px;right:10px;z-index:2;min-width:20px;height:20px;padding:0 6px;
+    border-radius:999px;background:rgba(0,113,227,.85);color:#fff;font-size:11px;font-weight:800;
+    display:flex;align-items:center;justify-content:center}
+  .region-badge{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;
+    color:var(--text);background:var(--glass-hi);border:1px solid var(--line);
+    padding:3px 8px;border-radius:999px;font-variant-numeric:tabular-nums}
+  .ring-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 6px;text-align:center}
+  .ring{width:46px;height:46px;flex:0 0 auto;transform:rotate(-90deg)}
+  .ring .track{fill:none;stroke:rgba(120,130,160,.25);stroke-width:7}
+  .ring .bar{fill:none;stroke:var(--ok);stroke-width:7;stroke-linecap:round;transition:stroke-dashoffset .6s ease}
+  .ring-num{font-size:17px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+  .ring-lab{font-size:11.5px;color:var(--sub);margin-top:3px;font-weight:600}
   .card-head{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
   .card-head .right{flex:1;min-width:0}
   .logo-tile{
@@ -263,7 +282,7 @@ const html = `<!DOCTYPE html>
       <div class="stat ok"><div class="num" id="stat-ok">–</div><div class="lab">已解锁</div></div>
       <div class="stat no"><div class="num" id="stat-no">–</div><div class="lab">未解锁</div></div>
       <div class="stat err"><div class="num" id="stat-err">–</div><div class="lab">异常</div></div>
-      <div class="stat"><div class="num" id="stat-all">26</div><div class="lab">全部服务</div></div>
+      <div class="stat"><div class="num" id="stat-all">38</div><div class="lab">全部服务</div></div>
     </div>
   </header>
 
@@ -449,6 +468,14 @@ const html = `<!DOCTYPE html>
     var r = state[endpoint];
     var status = testing[endpoint] ? "testing" : (queued[endpoint] ? "queued" : (r ? r.status : "untested"));
     c.card.dataset.status = status === "testing" ? (r ? r.status : "untested") : status;
+    c.card.classList.toggle("testing", status === "testing");
+    var oldBadge = c.card.querySelector(".queue-badge");
+    if(oldBadge) oldBadge.remove();
+    if(status === "queued"){
+      var qb = document.createElement("span"); qb.className = "queue-badge";
+      qb.textContent = queue.indexOf(endpoint) + 1;
+      c.card.appendChild(qb);
+    }
     c.meta.innerHTML = "";
     if(status === "testing"){
       var sp = document.createElement("span"); sp.className = "spinner";
@@ -460,7 +487,7 @@ const html = `<!DOCTYPE html>
     c.meta.appendChild(pill);
     if(r && r.region){
       var rg = document.createElement("span");
-      rg.className = "region";
+      rg.className = "region-badge";
       rg.textContent = flagOf(r.region) + " " + r.region.toUpperCase();
       c.meta.appendChild(rg);
     }
@@ -470,7 +497,9 @@ const html = `<!DOCTYPE html>
       lt.textContent = r.latencyMs + " ms";
       c.meta.appendChild(lt);
     }
-    c.detail.textContent = status === "testing" ? "请求中…" : (status === "queued" ? "排队等待中…" : (r ? cleanMessage(r.message) : "点击开始测试"));
+    c.detail.textContent = status === "testing" ? "请求中…" : (status === "queued" ? "排队等待中…" : (r ? cleanMessage(r.message) : ""));
+    c.detail.style.minHeight = c.detail.textContent ? "55px" : "0";
+    c.detail.style.marginTop = c.detail.textContent ? "12px" : "0";
     applyFilterTo(c, status === "testing" ? (r ? r.status : "untested") : status);
     renderSummary();
   }
@@ -741,6 +770,23 @@ const html = `<!DOCTYPE html>
   });
 
   buildCards();
+
+  var toolbar = document.querySelector(".toolbar");
+  var ph = document.createElement("div"); ph.className = "toolbar-ph";
+  toolbar.parentNode.insertBefore(ph, toolbar);
+  var tbTop = toolbar.offsetTop;
+  window.addEventListener("scroll", function(){
+    if(window.scrollY > tbTop - 10){
+      if(!toolbar.classList.contains("fixed")){
+        ph.style.height = (toolbar.offsetHeight + 10) + "px";
+        ph.style.display = "block";
+        toolbar.classList.add("fixed");
+      }
+    } else if(toolbar.classList.contains("fixed")){
+      toolbar.classList.remove("fixed");
+      ph.style.display = "none";
+    }
+  }, {passive:true});
 })();
 </script>
 </body>
@@ -749,7 +795,7 @@ const html = `<!DOCTYPE html>
 $done({
   response: {
     status: 200,
-    headers: { "Content-Type": "text/html;charset=UTF-8" },
+    headers: { "Content-Type": "text/html;charset=UTF-8", "Cache-Control": "no-store, no-cache, must-revalidate" },
     body: html
   }
 });
