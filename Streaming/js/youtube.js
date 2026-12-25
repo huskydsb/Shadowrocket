@@ -1,4 +1,4 @@
-// [检测过程日志] 自动注入：记录每步请求/响应/判定，随结果 steps 返回前端 LOG
+// [检测过程日志] 自动注入：记录每步请求、响应与判定，随结果 steps 返回前端日志
 var __steps = [], __t0 = Date.now();
 function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) + "s] " + m); }
 (function () {
@@ -37,11 +37,11 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
 })();
 
 // YouTube Premium + CDN 解锁测试（Shadowrocket / Loon 通用语法）
-// 方法：串行请求 youtube.com/premium 判 Premium 可用性与地区，再请求
-//       redirector.googlevideo.com/report_mapping 取 CDN 节点位置。
+// 方法：串行请求 youtube.com/premium 判定 Premium 可用性与地区，再请求
+//       redirector.googlevideo.com/report_mapping 获取 CDN 节点位置。
 // 判据：google.cn→CN 未解锁；"Premium is not available"→未解锁；
-//       ad-free 与 INNERTUBE_CONTEXT_GL 同时命中→已解锁；只有其一→error。
-//       CDN 只进 message，不影响 status。
+//       ad-free 与 INNERTUBE_CONTEXT_GL 同时命中→已解锁；仅命中其一时→error。
+//       CDN 信息仅写入 message，不影响 status。
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
