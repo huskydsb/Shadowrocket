@@ -13,13 +13,13 @@
 # 获取海底捞 Token（Cookie）
 # ==========================
 
-海底捞_获取Cookie = type=http-response, pattern=^https:\/\/superapp-public\.kiwa-tech\.com\/activity\/wxapp\/signin\/querySwitch, script-path=https://raw.githubusercontent.com/huskydsb/Loon/main/Script/hdl_cookie.js, requires-body=false, enable={{{获取Cookie开关}}}, timeout=60
+海底捞_获取Cookie = type=http-response, pattern=^https:\/\/superapp-public\.kiwa-tech\.com\/activity\/wxapp\/signin\/querySwitch, script-path=https://raw.githubusercontent.com/huskydsb/Shadowrocket/main/Scripts/hdl_cookie.js, requires-body=false, enable={{{获取Cookie开关}}}, timeout=60
 
 # ==========================
 # 海底捞签到任务（主任务）
 # ==========================
 
-海底捞_签到 = type=cron, script-path=https://gist.githubusercontent.com/Sliverkiss/354e7994f9ee5cc9cc353b6aba320052/raw/hdl.js, cronexpr={{{签到任务时间}}}, timeout=120, enable={{{签到任务开关}}}
+海底捞_签到 = type=cron, script-path=https://raw.githubusercontent.com/huskydsb/Shadowrocket/main/Scripts/hdl.js, cronexpr={{{签到任务时间}}}, timeout=120, enable={{{签到任务开关}}}
 
 [MITM]
 hostname = %APPEND% superapp-public.kiwa-tech.com
