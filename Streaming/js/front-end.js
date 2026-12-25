@@ -252,11 +252,11 @@ const html = `<!DOCTYPE html>
 <div class="wrap">
   <header>
     <a class="brand" href="https://t.me/ShadowrocketApp" target="_blank" rel="noopener">
+      <img src="https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/icon/color/shadowrocket.png" alt="Shadowrocket">
       <span>
         <span class="eyebrow">常规流媒体服务解锁查询</span>
         <h1>流媒体解锁测试</h1>
       </span>
-      <img src="https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/icon/color/shadowrocket.png" alt="Shadowrocket">
     </a>
     <p class="subtitle">基于当前出口节点的服务可用性与地区判定 · 点击卡片发起检测</p>
     <div class="summary">
