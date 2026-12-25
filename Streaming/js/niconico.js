@@ -32,8 +32,17 @@ function __log(m) { __steps.push("[" + ((Date.now() - __t0) / 1000).toFixed(2) +
         arg.response.body = JSON.stringify(o);
       }
     } catch (e) {}
+    __finished = true;
     _done(arg);
   };
+  var __finished = false;
+  setTimeout(function () {
+    if (__finished) return;
+    __finished = true;
+    __log("判定 status=error 检测超时（20s 看门狗）");
+    _done({ response: { status: 200, headers: { "Content-Type": "application/json;charset=UTF-8" },
+      body: JSON.stringify({ status: "error", region: "", message: "检测超时（服务端响应过慢）", steps: __steps }) } });
+  }, 20000);
 })();
 
 // Niconico 解锁检测
