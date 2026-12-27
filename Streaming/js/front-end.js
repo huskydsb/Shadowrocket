@@ -473,7 +473,7 @@ const html = `<!DOCTYPE html>
     if(oldBadge) oldBadge.remove();
     if(status === "queued"){
       var qb = document.createElement("span"); qb.className = "queue-badge";
-      qb.textContent = queue.indexOf(endpoint) + 1;
+      qb.textContent = queue.findIndex(function(s){ return s.endpoint === endpoint; }) + 1;
       c.card.appendChild(qb);
     }
     c.meta.innerHTML = "";
@@ -605,6 +605,7 @@ const html = `<!DOCTYPE html>
     delete queued[service.endpoint];
     testing[service.endpoint] = true;
     renderCard(service.endpoint);
+    queue.forEach(function(s){ renderCard(s.endpoint); });
     var t0 = Date.now();
     addLog(service.endpoint, "开始测试 " + service.name);
     addLog(service.endpoint, "GET " + BASE + "/" + service.endpoint);
