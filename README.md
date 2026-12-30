@@ -30,6 +30,6 @@ https://raw.githubusercontent.com/huskydsb/Shadowrocket/main/Sgmodule/流媒体�
 
 1. 安装证书：Shadowrocket「设置」→「证书」→「生成新的 CA 证书」→「安装证书」，按提示在系统「设置」→「通用」→「VPN 与设备管理」中安装描述文件，再到「关于本机」→「证书信任设置」中开启完全信任
 2. 开启 HTTPS 解密：Shadowrocket「配置」→ 当前配置 →「HTTPS 解密」开启
-3. 开启模块
+3. 安装好模块后开启模块
 4. 打开 https://streaming.test
 5. 点击单个服务检测，或一键串行检测全部
