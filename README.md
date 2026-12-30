@@ -2,7 +2,7 @@
 
 **Shadowrocket 模块** · 基于当前出口节点的流媒体服务可用性与地区判定工具
 
-开启模块后打开 https://streaming.test，即可检测当前节点对 Netflix、Disney+、YouTube、ChatGPT、TikTok 等 38 项服务的解锁情况：支持点击卡片逐个检测，也可一键串行检测全部；每项显示解锁状态、地区、耗时与详情，完整检测日志可展开查看并复制报告，方便排查节点解锁与地区问题。
+开启模块后打开 https://streaming.test。即可检测当前节点对 Netflix、Disney+、YouTube、ChatGPT、TikTok 等 38 项服务的解锁情况：支持点击卡片逐个检测，也可一键串行检测全部；每项显示解锁状态、地区、耗时与详情，完整检测日志可展开查看并复制报告，方便排查节点解锁与地区问题。
 
 
 
