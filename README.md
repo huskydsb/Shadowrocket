@@ -2,6 +2,12 @@
 
 **Shadowrocket 模块** · 打开 https://streaming.test 检测各流媒体服务解锁情况
 
+
+<p align="center">
+  <img src="Streaming/preview-1.jpg" width="300" alt="流媒体解锁测试主页">
+  <img src="Streaming/preview-2.jpg" width="300" alt="单项检测详情">
+</p>
+
 ---
 
 ## ✨ 功能
