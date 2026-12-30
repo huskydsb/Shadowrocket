@@ -3,14 +3,15 @@
 **Shadowrocket 模块** · 打开 https://streaming.test 检测各流媒体服务解锁情况
 
 
-<p align="center">
-  <img src="Streaming/preview-1.jpg" width="300" alt="流媒体解锁测试主页">
-  <img src="Streaming/preview-2.jpg" width="300" alt="单项检测详情">
-</p>
 
 ---
 
 ## ✨ 功能
+
+<p align="center">
+  <img src="Streaming/preview-1.jpg" width="300" alt="流媒体解锁测试主页">
+  <img src="Streaming/preview-2.jpg" width="300" alt="单项检测详情">
+</p>
 
 - 逐个或一键串行检测 **38 项**流媒体服务
 - 覆盖 Netflix、Disney+、YouTube、ChatGPT、TikTok、Spotify 等
