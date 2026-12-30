@@ -23,7 +23,7 @@
 
 ## 📥 安装
 
-模块添加方法：
+模块添加方法：复制下方地址，打开 Shadowrocket「配置」→ 当前配置 →「模块」→ 右上角「+」→ 粘贴地址 → 完成，然后开启该模块。
 
 ```
 https://raw.githubusercontent.com/huskydsb/Shadowrocket/main/Sgmodule/流媒体解锁测试.module
